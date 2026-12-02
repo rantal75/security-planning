@@ -75,6 +75,7 @@ const I18N = {
     export_need_plan: "Genera prima il planning: l'Excel contiene quello che vedi a schermo.",
     export_preparing: "Preparo il file Excel…",
     relaxed_note: "Nota: per questo mese le regole normali non avevano soluzione, quindi ad alcune persone è stato ammesso un secondo blocco da 3 giorni di lavoro.",
+    relaxed_night4_note: "In alcune notti ci sono 4 persone invece di 3, perché con questa squadra a febbraio i posti normali non bastano.",
     saved_empty: "Nessun planning salvato per ora.",
     saved_select_none: "— Seleziona un mese —",
     boundary_warning_title: "Continuità con il mese precedente salvato",
@@ -220,6 +221,7 @@ const I18N = {
     export_need_plan: "Générez d'abord le planning : l'Excel contient ce que vous voyez à l'écran.",
     export_preparing: "Préparation du fichier Excel…",
     relaxed_note: "Note : pour ce mois les règles normales n'avaient pas de solution ; certaines personnes ont donc un second bloc de 3 jours de travail.",
+    relaxed_night4_note: "Certaines nuits comptent 4 personnes au lieu de 3, car avec cette équipe les places normales ne suffisent pas en février.",
     saved_empty: "Aucun planning enregistré pour l'instant.",
     saved_select_none: "— Sélectionner un mois —",
     boundary_warning_title: "Continuité avec le mois précédent enregistré",
@@ -912,6 +914,7 @@ async function doGenerate() {
     const otCount = Object.keys(LAST_RESULT.overtime_days || {}).length;
     statusEl.textContent = otCount > 0 ? t("overtime_used_ok").replace("{n}", otCount) : t("generated_ok");
     if (LAST_RESULT.relaxed_block3) statusEl.textContent += " " + t("relaxed_note");
+    if (LAST_RESULT.relaxed_night4) statusEl.textContent += " " + t("relaxed_night4_note");
     statusEl.className = "status-msg ok";
     hideOvertimePanel();
     populateHighlightSelect();

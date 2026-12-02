@@ -188,6 +188,9 @@ class EngineResult:
     # v25.16: True se il mese è stato generato col ripiego "fino a 2 blocchi da 3"
     # (vedi generate): la regola normale (esattamente 1) non aveva soluzione.
     relaxed_block3: bool = False
+    # v25.22: True se a febbraio è servito ammettere fino a 4 persone di notte
+    # (di solito il massimo è 3): vedi generate.
+    relaxed_night4: bool = False
 
 
 class ShiftEngine:
@@ -199,7 +202,8 @@ class ShiftEngine:
                  overtime_ids: Optional[set[str]] = None, overtime_max_extra: int = 0,
                  holiday_history: Optional[dict[str, dict[str, list[int]]]] = None,
                  prev_december: Optional[dict] = None, holiday_rule: bool = True,
-                 allow_two_block3: bool = False, prefs_rule: bool = True):
+                 allow_two_block3: bool = False, prefs_rule: bool = True,
+                 allow_night4: bool = False):
         """
         employees: lista di dict dipendente (id, first_name, last_name,
             pref_night, pref_day, pref_33, is_titular, is_adjoint, is_equipe,
@@ -227,6 +231,9 @@ class ShiftEngine:
             attiva generate() da solo, solo se il mese è impossibile.
         prefs_rule: False toglie i limiti per preferenza e il minimo di Giornate
             feriali; usato solo dalla diagnosi (vedi _diagnose).
+        allow_night4: True ammette fino a 4 persone di notte. Non va passato a
+            mano: lo attiva generate() da solo, solo a febbraio e solo se il
+            mese è impossibile anche con i blocchi da 3 allentati.
         """
         self.employees = sorted(employees, key=lambda e: -get_employee_weight(e))
         self.year, self.month = year, month
@@ -237,6 +244,7 @@ class ShiftEngine:
         self.overtime_max_extra = max(0, int(overtime_max_extra or 0))
         self.allow_two_block3 = allow_two_block3
         self.prefs_rule = prefs_rule
+        self.allow_night4 = allow_night4
         self.holiday_history = holiday_history or {}
         self.prev_december = prev_december
         self.holiday_rule = holiday_rule
@@ -453,6 +461,8 @@ class ShiftEngine:
 
         # --- Copertura giornaliera (Sez. 3: allargamento in caso di esubero/carenza) ---
         max_g, max_n = (5, 4) if self.is_overflow else (4, 3)
+        if self.allow_night4:
+            max_n = max(max_n, 4)  # v25.22: solo febbraio, solo come ripiego
         for d in range(1, nd + 1):
             chef_w = chef2_widx_by_day.get(d)
             day_workers = [w for w in range(W) if w != chef_w] if chef_w is not None else list(range(W))
@@ -684,6 +694,15 @@ class ShiftEngine:
             return self.generate(time_limit=time_limit, feasibility_only=feasibility_only,
                                  diagnose=diagnose)
 
+        if (status == cp_model.INFEASIBLE and self.allow_two_block3
+                and not self.allow_night4 and self.month == 2):
+            # Secondo ripiego (v25.22), solo febbraio: con 28 giorni e una squadra
+            # grande i posti di notte (3 per notte) non bastano. Si ammette il
+            # quarto. Se il mese è già possibile non si arriva mai qui.
+            self.allow_night4 = True
+            return self.generate(time_limit=time_limit, feasibility_only=feasibility_only,
+                                 diagnose=diagnose)
+
         if status not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
             diagnosis = self._diagnose() if diagnose else []
             return EngineResult(ok=False, error="no_solution", diagnosis=diagnosis)
@@ -752,4 +771,5 @@ class ShiftEngine:
             riposi_dovuti=dict(self.riposi_dovuti),
             overtime_days=overtime_days,
             relaxed_block3=self.allow_two_block3,
+            relaxed_night4=self.allow_night4,
         )

@@ -796,6 +796,8 @@ def generate_planning(payload: schemas.GenerateIn):
             "overtime_days": result.overtime_days,
             # v25.16: True = mese generato col ripiego dei blocchi da 3 (febbraio).
             "relaxed_block3": result.relaxed_block3,
+            # v25.22: True = a febbraio sono servite fino a 4 persone di notte.
+            "relaxed_night4": result.relaxed_night4,
         }
     finally:
         db.close()

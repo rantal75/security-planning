@@ -285,6 +285,20 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   e il peso gerarchico NON influenzano il calcolo (solo etichette / ordine
   interno). Non ancora installato sul server alla stesura di questa nota.
 
+- **v25.22** — Secondo ripiego di febbraio: fino a 4 persone di NOTTE.
+  `allow_night4` (non passarlo a mano) lo attiva `ShiftEngine.generate`
+  SOLO se `month == 2`, lo stato è `INFEASIBLE` e il ripiego dei blocchi da
+  3 (v25.16) è già attivo; poi `max_n = max(max_n, 4)`. Catena: normale →
+  2 blocchi da 3 → 4 di notte. `EngineResult.relaxed_night4` e
+  `relaxed_night4` in `/api/planning/generate`; `doGenerate()` aggiunge
+  `relaxed_night4_note`. Presenze normali: Giorno 2-4 (5 solo in overflow),
+  Notte 2-3 (4 solo in overflow, cioè se i giorni di lavoro totali superano
+  7 × giorni del mese). Provato: 13 persone di turno su feb 2026/2027 ok
+  (13-14 notti con 4 persone, mai più di 4); 15 mesi con la squadra reale
+  non lo attivano; fuori da febbraio un mese impossibile resta impossibile.
+  Non attivata la sospensione delle preferenze (terzo gradino proposto):
+  richiesta solo la modifica "4 a notte".
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su
