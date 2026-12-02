@@ -41,6 +41,7 @@ const I18N = {
     col_day: "Giorno", col_date: "Data", col_giorno: "Giornata (07-19)", col_notte: "Notte (19-07)",
     col_riposo: "Riposo", col_chef: "Capo", col_ferie: "Ferie", col_malattia: "Malattia",
     lbl_work_short: "g lav.", lbl_rest_short: "g riposo",
+    lbl_wd: "G lun-ven", wd_hint: "Giornate (turni di giorno) dal lunedì al venerdì nel mese. Regola: almeno 4 per ciascuno; con ferie o malattia nel mese il minimo scende in proporzione. Arancione = sotto il minimo.",
     lbl_wk: "WE", lbl_wk_worked: "lav.", lbl_wk_free: "liberi", lbl_nights: "notti",
     wk_hint: "Weekend completi del mese. Lavorato = Giornata o Notte di sabato o domenica; libero = riposo sabato e domenica. Arancione = meno di 2 weekend liberi (meno di 3 per chi ha la preferenza 3 weekend).",
     none_sol: "Nessuna soluzione trovata: i vincoli attuali sono in conflitto tra loro per questo mese.",
@@ -187,6 +188,7 @@ const I18N = {
     col_day: "Jour", col_date: "Date", col_giorno: "Journée (07-19)", col_notte: "Nuit (19-07)",
     col_riposo: "Repos", col_chef: "Chef", col_ferie: "Congés", col_malattia: "Maladie",
     lbl_work_short: "j trav.", lbl_rest_short: "j repos",
+    lbl_wd: "J lun-ven", wd_hint: "Journées (postes de jour) du lundi au vendredi dans le mois. Règle : au moins 4 pour chacun ; avec congés ou maladie dans le mois le minimum baisse proportionnellement. Orange = sous le minimum.",
     lbl_wk: "WE", lbl_wk_worked: "trav.", lbl_wk_free: "libres", lbl_nights: "nuits",
     wk_hint: "Week-ends complets du mois. Travaillé = Jour ou Nuit le samedi ou le dimanche ; libre = repos samedi et dimanche. Orange = moins de 2 week-ends libres (moins de 3 pour qui a la préférence 3 week-ends).",
     none_sol: "Aucune solution trouvée : les contraintes actuelles sont en conflit pour ce mois.",
@@ -1096,6 +1098,14 @@ function renderCounts() {
     LAST_RESULT.days[d].riposo.forEach(id => { counts[id] && counts[id].rest++; });
   }
   const weekends = weekendCounts();
+  // v25.23: Giornate dal lunedì al venerdì (regola: almeno 4 per ciascuno)
+  const weekdayDays = {};
+  EMPLOYEES.forEach(e => weekdayDays[e.id] = 0);
+  for (let d = 1; d <= LAST_RESULT.num_days; d++) {
+    const dow = new Date(LAST_RESULT.year, LAST_RESULT.month - 1, d).getDay();
+    if (dow === 0 || dow === 6) continue;
+    LAST_RESULT.days[d].giorno.forEach(id => { if (id in weekdayDays) weekdayDays[id]++; });
+  }
   EMPLOYEES.forEach(e => {
     const target = LAST_RESULT.targets[e.id] ?? 0;
     // Giorni di riposo dovuti nel mese (formula "Sacri 15" pro-rata, esclusi
@@ -1125,7 +1135,11 @@ function renderCounts() {
     const wkGoal = e.pref_weekend ? 3 : 2;  // v25.15
     const wkWarn = !wk.absent && weekends.total >= wkGoal && wk.free < wkGoal;
     const wkFigures = `<span class="wk${wkWarn ? " wk-warn" : ""}" title="${t("wk_hint")}">${t("lbl_wk")} ${wk.worked} ${t("lbl_wk_worked")} / ${wk.free} ${t("lbl_wk_free")}</span>`;
-    row.innerHTML = `<span class="label">${icon(ok ? "check-circle" : "warning")}${e.last_name.toUpperCase()}</span><span class="figures">${c.work}/${target}${otBadge}${t("lbl_work_short")} (${c.night} ${t("lbl_nights")}) — ${c.rest}/${restDue}${t("lbl_rest_short")}${wkFigures}</span>`;
+    // Stessa formula del motore: 4 (o in proporzione ai giorni lavorati se ci sono assenze).
+    const wdMin = Math.min(wk.absent ? Math.floor(4 * target / 15) : 4, target);
+    const wd = weekdayDays[e.id] || 0;
+    const wdFigures = `<span class="wk${wd < wdMin ? " wk-warn" : ""}" title="${t("wd_hint")}">${t("lbl_wd")} ${wd} (min ${wdMin})</span>`;
+    row.innerHTML = `<span class="label">${icon(ok ? "check-circle" : "warning")}${e.last_name.toUpperCase()}</span><span class="figures">${c.work}/${target}${otBadge}${t("lbl_work_short")} (${c.night} ${t("lbl_nights")}) — ${c.rest}/${restDue}${t("lbl_rest_short")}${wkFigures}${wdFigures}</span>`;
     el.appendChild(row);
   });
 }

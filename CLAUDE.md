@@ -299,6 +299,12 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   Non attivata la sospensione delle preferenze (terzo gradino proposto):
   richiesta solo la modifica "4 a notte".
 
+- **v25.23** — Colonna "G lun-ven" nel Riepilogo turni (`renderCounts()`,
+  `weekdayDays`, `lbl_wd`/`wd_hint`): Giornate lun-ven per persona, minimo
+  `min(4, target)` o `floor(4*target/15)` se la persona ha ferie/malattia
+  (`wk.absent`, stessa formula di `weekday_min` nel motore). Arancione
+  (`.wk-warn`) sotto il minimo. Solo frontend.
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su
