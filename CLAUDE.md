@@ -260,6 +260,31 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   mese/anno. Provato: salvato identico allo schermo anche con correzioni
   manuali; 409 `already_saved`/`has_variations` invariati.
 
+- **v25.21** — Limiti per preferenza (costanti in testa a `engine.py`:
+  `PREF_NIGHT_NIGHTS=(8,10)`, `PREF_DAY_DAYS=(8,10)`, `NO_PREF_NIGHTS=(3,7)`,
+  `JOLLY_NIGHTS=(1,12)`, `MIN_WEEKDAY_DAYS=4`). ATTENZIONE alla lettura:
+  Pref. Notte limita le NOTTI (8-10); Pref. Giorno limita le GIORNATE
+  (`day_targets`, 8-10 turni di Giornata, quindi ~5-7 notti), non le notti;
+  senza preferenza 3-7 notti (era 3-8). Se ha entrambe le preferenze vince
+  Notte (ordine dell'`elif`). Chi ha ferie/malattia nel mese ("jolly") non ha
+  limiti per preferenza (1-12 notti, come prima). Regola nuova: ogni persona
+  di turno fa almeno 4 Giornate (`x_day`) dal lunedì al venerdì
+  (`weekday_min`, festivi infrasettimanali contati come feriali); per i jolly
+  in proporzione `4 * target // 15`. Il parametro `prefs_rule=False` toglie
+  tutto questo e serve solo alla diagnosi: `_diagnose` ha la nuova categoria
+  `preferenze` (testo `diag_category_preferenze`). Provato (CP-SAT + verifica
+  indipendente dei planning) su tutti i mesi, squadra reale 11 persone + capo
+  (5 Notte, 3 Giorno, 3 senza): tutti fattibili, febbraio col ripiego v25.16.
+  Squadre da 9 a 12 persone di turno fattibili in tutti i mesi; con 13
+  persone di turno FEBBRAIO è impossibile già col motore v25.20 (195 giorni
+  di lavoro su 196 posti disponibili, `is_overflow` scatta solo sopra 196).
+  Limite strutturale delle notti: al massimo 3 per notte, quindi a febbraio
+  il totale notti ≤ 84: 11 persone tutte Pref. Notte (88) è impossibile,
+  a marzo (≤ 93) no. Le preferenze 3 weekend e 3-3 non cambiano. Aggiunto
+  testo `pref_limits_hint` nelle Opzioni avanzate. Aggiunto/Equipe/Temporaneo
+  e il peso gerarchico NON influenzano il calcolo (solo etichette / ordine
+  interno). Non ancora installato sul server alla stesura di questa nota.
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su

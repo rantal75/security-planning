@@ -117,6 +117,15 @@ FIXED_HOLIDAYS = {(1, 1), (27, 1), (1, 5), (15, 8), (1, 11), (19, 11), (8, 12), 
 DEFAULT_WEIGHTS = {"ROMEO": 9, "BERTRAND": 8, "ZUPPARDO": 8, "FUSCO": 7}
 DEFAULT_WEIGHT = 5
 
+# --- Limiti per preferenza, turni al mese (v25.21) ---
+# Sono vincoli RIGIDI. Chi ha ferie/malattia nel mese ("jolly") non li ha, come prima.
+PREF_NIGHT_NIGHTS = (8, 10)    # Pref. Notte: da 8 a 10 notti
+PREF_DAY_DAYS = (8, 10)        # Pref. Giorno: da 8 a 10 turni di Giornata
+NO_PREF_NIGHTS = (3, 7)        # nessuna preferenza: da 3 a 7 notti
+JOLLY_NIGHTS = (1, 12)         # con ferie/malattia nel mese: invariato
+MIN_WEEKDAY_DAYS = 4           # tutti: almeno 4 Giornate dal lunedì al venerdì...
+NOMINAL_WORK_DAYS = 15         # ...su 15 giorni di lavoro; con assenze si riduce in proporzione
+
 ASSIGNABLE_TYPES = {"giorno", "notte", "riposo", "ferie", "malattia", "chef2", "recupero"}
 
 # --- Festività di fine anno (vedi nota v25.4 in testa al file) ---
@@ -190,7 +199,7 @@ class ShiftEngine:
                  overtime_ids: Optional[set[str]] = None, overtime_max_extra: int = 0,
                  holiday_history: Optional[dict[str, dict[str, list[int]]]] = None,
                  prev_december: Optional[dict] = None, holiday_rule: bool = True,
-                 allow_two_block3: bool = False):
+                 allow_two_block3: bool = False, prefs_rule: bool = True):
         """
         employees: lista di dict dipendente (id, first_name, last_name,
             pref_night, pref_day, pref_33, is_titular, is_adjoint, is_equipe,
@@ -216,6 +225,8 @@ class ShiftEngine:
         allow_two_block3: True ammette da 1 a 2 blocchi da 3 giorni di
             lavoro invece di esattamente 1. Non va passato a mano: lo
             attiva generate() da solo, solo se il mese è impossibile.
+        prefs_rule: False toglie i limiti per preferenza e il minimo di Giornate
+            feriali; usato solo dalla diagnosi (vedi _diagnose).
         """
         self.employees = sorted(employees, key=lambda e: -get_employee_weight(e))
         self.year, self.month = year, month
@@ -225,6 +236,7 @@ class ShiftEngine:
         self.overtime_ids = set(overtime_ids or set())
         self.overtime_max_extra = max(0, int(overtime_max_extra or 0))
         self.allow_two_block3 = allow_two_block3
+        self.prefs_rule = prefs_rule
         self.holiday_history = holiday_history or {}
         self.prev_december = prev_december
         self.holiday_rule = holiday_rule
@@ -234,6 +246,8 @@ class ShiftEngine:
 
         self.targets: dict[str, int] = {}
         self.night_targets: dict[str, tuple[int, int]] = {}
+        self.day_targets: dict[str, Optional[tuple[int, int]]] = {}  # v25.21: solo Pref. Giorno
+        self.weekday_min: dict[str, int] = {}                          # v25.21: Giornate lun-ven
         self.is_jolly: dict[str, bool] = {}
         # Giorni di riposo dovuti nel mese per dipendente, formula "Sacri 15"
         # pro-rata sui giorni di presenza effettiva (esclusi ferie/malattia).
@@ -260,14 +274,25 @@ class ShiftEngine:
             self.riposi_dovuti[eid] = riposo_dovuto
             total_target_capacity += target
 
-            if self.is_jolly[eid]:
-                self.night_targets[eid] = (1, 12)
-            elif emp.get("pref_night"):
-                self.night_targets[eid] = (8, 12)
-            elif emp.get("pref_day"):
-                self.night_targets[eid] = (1, 5)
+            self.day_targets[eid] = None
+            self.weekday_min[eid] = 0
+            if not self.prefs_rule:
+                self.night_targets[eid] = (0, self.num_days)
             else:
-                self.night_targets[eid] = (3, 8)
+                req = MIN_WEEKDAY_DAYS
+                if self.is_jolly[eid]:
+                    req = MIN_WEEKDAY_DAYS * target // NOMINAL_WORK_DAYS
+                self.weekday_min[eid] = min(req, target)
+                if self.is_jolly[eid]:
+                    self.night_targets[eid] = JOLLY_NIGHTS
+                elif emp.get("pref_night"):
+                    self.night_targets[eid] = PREF_NIGHT_NIGHTS
+                elif emp.get("pref_day"):
+                    # il limite è sulle Giornate, non sulle notti
+                    self.night_targets[eid] = (0, self.num_days)
+                    self.day_targets[eid] = PREF_DAY_DAYS
+                else:
+                    self.night_targets[eid] = NO_PREF_NIGHTS
 
         # Capacità standard di copertura: 4 posti/giorno + 3 posti/notte.
         # Se il target complessivo richiesto supera questa capacità (squadra
@@ -295,11 +320,12 @@ class ShiftEngine:
         probes_budget = 20
         probes_used = 0
 
-        def probe_ok(constraints: dict, time_limit: float, holiday_rule: bool = self.holiday_rule) -> bool:
+        def probe_ok(constraints: dict, time_limit: float, holiday_rule: bool = self.holiday_rule,
+                     prefs_rule: bool = self.prefs_rule) -> bool:
             probe = ShiftEngine(self.employees, self.year, self.month, constraints, self.chef_present,
                                 overtime_ids=self.overtime_ids, overtime_max_extra=self.overtime_max_extra,
                                 holiday_history=self.holiday_history, prev_december=self.prev_december,
-                                holiday_rule=holiday_rule)
+                                holiday_rule=holiday_rule, prefs_rule=prefs_rule)
             return probe.generate(time_limit=time_limit, feasibility_only=True, diagnose=False).ok
 
         # Regola Natale/Capodanno (v25.4): è la prima da provare a dicembre e
@@ -308,6 +334,13 @@ class ShiftEngine:
             probes_used += 1
             if probe_ok(self.manual_constraints, 6.0, holiday_rule=False):
                 findings.append({"type": "festivita", "culprits": []})
+
+        # v25.21: limiti per preferenza e minimo di Giornate feriali. Se togliendoli
+        # il mese diventa possibile, sono loro (o il loro intreccio) il problema.
+        if self.prefs_rule:
+            probes_used += 1
+            if probe_ok(self.manual_constraints, 6.0, prefs_rule=False):
+                findings.append({"type": "preferenze", "culprits": []})
 
         for t in relaxable_types:
             entries = [(d, eid) for (d, eid), ty in self.manual_constraints.items() if ty == t]
@@ -457,6 +490,12 @@ class ShiftEngine:
 
             n_min, n_max = self.night_targets[eid]
             model.AddLinearConstraint(sum(x_night[w, d] for d in range(1, nd + 1)), n_min, n_max)
+            day_rng = self.day_targets.get(eid)
+            if day_rng:
+                model.AddLinearConstraint(sum(x_day[w, d] for d in range(1, nd + 1)), day_rng[0], day_rng[1])
+            if self.weekday_min.get(eid, 0) > 0:
+                weekdays = [d for d in range(1, nd + 1) if date(self.year, self.month, d).weekday() < 5]
+                model.Add(sum(x_day[w, d] for d in weekdays) >= self.weekday_min[eid])
 
             # --- Sicurezza fisica (Sez. 5), SEMPRE valide, anche per i Jolly ---
             # Mai giorno dopo notte
