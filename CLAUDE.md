@@ -305,6 +305,27 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   (`wk.absent`, stessa formula di `weekday_min` nel motore). Arancione
   (`.wk-warn`) sotto il minimo. Solo frontend.
 
+- **v25.24** — Capo squadra = SSIAP 2 = campo `is_equipe` (la vecchia
+  etichetta "Equipe" era l'abbreviazione di "chef d'équipe"; la colonna
+  `ssiap_level` del DB resta inutilizzata). Etichetta rinominata
+  `lbl_equipe` "Capo squadra (SSIAP 2)". Regola MORBIDA in `engine.py`
+  (prima del blocco Natale): per ogni coppia di capo squadra, per ogni
+  giorno e per Giornata e Notte, penalità `SSIAP2_OVERLAP_PENALTY=200` se
+  coincidono; attiva solo con 2-3 capo squadra (`SSIAP2_MAX_GROUP=3`); con
+  più di 3 è saltata (`ssiap_skipped`), con meno di 2 non c'è nulla da fare.
+  `EngineResult.ssiap_active/ssiap_skipped/ssiap_overlaps` (conteggio dei
+  turni con >=2 capo squadra insieme, `_count_ssiap_overlaps`), esposti da
+  `/api/planning/generate`; note `ssiap_overlap_note`/`ssiap_skipped_note`.
+  Analisi di fattibilità (copia del motore, regola DURA): "non sullo stesso
+  turno" fattibile con 2-3 persone in ogni mese (feb col ripiego), 4 solo
+  nei mesi da 30-31 giorni, 5+ mai (15 turni a testa > 2 turni al giorno);
+  "non nello stesso giorno" solo 2 persone e non a febbraio; "uno su ogni
+  turno" impossibile. Per questo la regola è morbida. Provato: Romeo+Zuppardo
+  0 turni insieme in 14 mesi (prima fino a 9), nessun peggioramento dei
+  weekend, turno imposto a mano sullo stesso giorno cede (1 turno insieme).
+  Le correzioni manuali successive alla generazione non ricalcolano il
+  conteggio.
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su

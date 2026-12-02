@@ -105,6 +105,7 @@ from __future__ import annotations
 
 import calendar
 from dataclasses import dataclass, field
+from itertools import combinations
 from datetime import date
 from typing import Optional
 
@@ -125,6 +126,14 @@ NO_PREF_NIGHTS = (3, 7)        # nessuna preferenza: da 3 a 7 notti
 JOLLY_NIGHTS = (1, 12)         # con ferie/malattia nel mese: invariato
 MIN_WEEKDAY_DAYS = 4           # tutti: almeno 4 Giornate dal lunedì al venerdì...
 NOMINAL_WORK_DAYS = 15         # ...su 15 giorni di lavoro; con assenze si riduce in proporzione
+
+# --- Capo squadra / SSIAP 2 (v25.24) ---
+# Chi ha la casella "Equipe" (= chef d'équipe, SSIAP 2) non dovrebbe lavorare INSIEME a un
+# altro capo squadra sullo stesso turno (stessa Giornata o stessa Notte): devono sorvegliare gli
+# operai. È una regola MORBIDA: se per far uscire il mese serve, viene sacrificata. Con più di
+# SSIAP2_MAX_GROUP capo squadra sarebbe impossibile (15 turni a testa): la regola si salta.
+SSIAP2_OVERLAP_PENALTY = 200   # costo per ogni turno in cui due capo squadra coincidono
+SSIAP2_MAX_GROUP = 3
 
 ASSIGNABLE_TYPES = {"giorno", "notte", "riposo", "ferie", "malattia", "chef2", "recupero"}
 
@@ -191,6 +200,11 @@ class EngineResult:
     # v25.22: True se a febbraio è servito ammettere fino a 4 persone di notte
     # (di solito il massimo è 3): vedi generate.
     relaxed_night4: bool = False
+    # v25.24: regola "capo squadra non insieme" (morbida). attiva = 2-3 capo squadra;
+    # saltata = più di 3; overlaps = turni in cui due capo squadra coincidono comunque.
+    ssiap_active: bool = False
+    ssiap_skipped: bool = False
+    ssiap_overlaps: int = 0
 
 
 class ShiftEngine:
@@ -244,6 +258,8 @@ class ShiftEngine:
         self.overtime_max_extra = max(0, int(overtime_max_extra or 0))
         self.allow_two_block3 = allow_two_block3
         self.prefs_rule = prefs_rule
+        self.ssiap_active = False
+        self.ssiap_skipped = False
         self.allow_night4 = allow_night4
         self.holiday_history = holiday_history or {}
         self.prev_december = prev_december
@@ -638,6 +654,18 @@ class ShiftEngine:
                     model.Add(sum(free_weekends) >= 3).OnlyEnforceIf(at_least_three)
                     objective_terms.append(at_least_three * 100)
 
+        # --- Capo squadra (SSIAP 2) non insieme sullo stesso turno (v25.24, morbida) ---
+        s2 = [w for w in range(W) if self.workers[w].get("is_equipe")]
+        self.ssiap_skipped = len(s2) > SSIAP2_MAX_GROUP
+        self.ssiap_active = 2 <= len(s2) <= SSIAP2_MAX_GROUP
+        if self.ssiap_active:
+            for i, j in combinations(s2, 2):
+                for d in range(1, nd + 1):
+                    for kind, xs in (("g", x_day), ("n", x_night)):
+                        ov = model.NewBoolVar(f"s2ov_{kind}_{i}_{j}_{d}")
+                        model.Add(ov >= xs[i, d] + xs[j, d] - 1)
+                        objective_terms.append(ov * -SSIAP2_OVERLAP_PENALTY)
+
         # --- Festività di fine anno (v25.4, vedi nota in testa al file) ---
         if self.holiday_rule and self.month == 12 and nd >= CAPODANNO_DAY:
             for w in range(W):
@@ -772,4 +800,15 @@ class ShiftEngine:
             overtime_days=overtime_days,
             relaxed_block3=self.allow_two_block3,
             relaxed_night4=self.allow_night4,
+            ssiap_active=self.ssiap_active,
+            ssiap_skipped=self.ssiap_skipped,
+            ssiap_overlaps=self._count_ssiap_overlaps(days_out) if self.ssiap_active else 0,
+        )
+
+    def _count_ssiap_overlaps(self, days_out: dict) -> int:
+        """Turni (Giornata o Notte di un giorno) in cui almeno due capo squadra lavorano insieme."""
+        s2 = {e["id"] for e in self.workers if e.get("is_equipe")}
+        return sum(
+            1 for day in days_out.values() for kind in ("giorno", "notte")
+            if len(s2 & set(day[kind])) >= 2
         )

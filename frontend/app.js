@@ -12,7 +12,7 @@ const I18N = {
     lbl_lastname: "Cognome", lbl_firstname: "Nome",
     pref_limits_hint: "Limiti al mese: Pref. Notte 8–10 notti · Pref. Giorno 8–10 Giornate · senza preferenza 3–7 notti. Per tutti almeno 4 Giornate dal lunedì al venerdì. Con ferie o malattia nel mese le preferenze non valgono.",
     lbl_pref_night: "Pref. Notte", lbl_pref_day: "Pref. Giorno", lbl_pref_33: "Pref. 3-3", lbl_pref_weekend: "Pref. 3 weekend",
-    lbl_titular: "Titolare", lbl_adjoint: "Aggiunto", lbl_equipe: "Equipe", lbl_temp: "Temporaneo",
+    lbl_titular: "Titolare", lbl_adjoint: "Aggiunto", lbl_equipe: "Capo squadra (SSIAP 2)", lbl_temp: "Temporaneo",
     lbl_weight: "Peso gerarchico personalizzato (opzionale)",
     btn_save: "Salva dipendente", btn_new: "Nuovo",
     btn_show_advanced: "▸ Opzioni avanzate (preferenze, ruolo)",
@@ -76,6 +76,8 @@ const I18N = {
     export_need_plan: "Genera prima il planning: l'Excel contiene quello che vedi a schermo.",
     export_preparing: "Preparo il file Excel…",
     relaxed_note: "Nota: per questo mese le regole normali non avevano soluzione, quindi ad alcune persone è stato ammesso un secondo blocco da 3 giorni di lavoro.",
+    ssiap_overlap_note: "Nota: in {n} turni i capo squadra (SSIAP 2) lavorano insieme perché per far uscire il mese non era possibile evitarlo.",
+    ssiap_skipped_note: "Nota: la regola \"capo squadra non insieme\" non è stata applicata perché i capo squadra (SSIAP 2) sono più di 3.",
     relaxed_night4_note: "In alcune notti ci sono 4 persone invece di 3, perché con questa squadra a febbraio i posti normali non bastano.",
     saved_empty: "Nessun planning salvato per ora.",
     saved_select_none: "— Seleziona un mese —",
@@ -159,7 +161,7 @@ const I18N = {
     lbl_lastname: "Nom", lbl_firstname: "Prénom",
     pref_limits_hint: "Limites par mois : Préf. Nuit 8–10 nuits · Préf. Jour 8–10 journées · sans préférence 3–7 nuits. Pour tous au moins 4 journées du lundi au vendredi. Avec congés ou maladie dans le mois, les préférences ne s'appliquent pas.",
     lbl_pref_night: "Préf. Nuit", lbl_pref_day: "Préf. Jour", lbl_pref_33: "Préf. 3-3", lbl_pref_weekend: "Préf. 3 week-ends",
-    lbl_titular: "Titulaire", lbl_adjoint: "Adjoint", lbl_equipe: "Équipe", lbl_temp: "Temporaire",
+    lbl_titular: "Titulaire", lbl_adjoint: "Adjoint", lbl_equipe: "Chef d'équipe (SSIAP 2)", lbl_temp: "Temporaire",
     lbl_weight: "Poids hiérarchique personnalisé (optionnel)",
     btn_save: "Enregistrer", btn_new: "Nouveau",
     btn_show_advanced: "▸ Options avancées (préférences, rôle)",
@@ -223,6 +225,8 @@ const I18N = {
     export_need_plan: "Générez d'abord le planning : l'Excel contient ce que vous voyez à l'écran.",
     export_preparing: "Préparation du fichier Excel…",
     relaxed_note: "Note : pour ce mois les règles normales n'avaient pas de solution ; certaines personnes ont donc un second bloc de 3 jours de travail.",
+    ssiap_overlap_note: "Note : dans {n} postes les chefs d'équipe (SSIAP 2) travaillent ensemble, car il n'était pas possible de l'éviter pour faire sortir le mois.",
+    ssiap_skipped_note: "Note : la règle « chefs d'équipe pas ensemble » n'a pas été appliquée car il y a plus de 3 chefs d'équipe (SSIAP 2).",
     relaxed_night4_note: "Certaines nuits comptent 4 personnes au lieu de 3, car avec cette équipe les places normales ne suffisent pas en février.",
     saved_empty: "Aucun planning enregistré pour l'instant.",
     saved_select_none: "— Sélectionner un mois —",
@@ -917,6 +921,8 @@ async function doGenerate() {
     statusEl.textContent = otCount > 0 ? t("overtime_used_ok").replace("{n}", otCount) : t("generated_ok");
     if (LAST_RESULT.relaxed_block3) statusEl.textContent += " " + t("relaxed_note");
     if (LAST_RESULT.relaxed_night4) statusEl.textContent += " " + t("relaxed_night4_note");
+    if (LAST_RESULT.ssiap_skipped) statusEl.textContent += " " + t("ssiap_skipped_note");
+    else if (LAST_RESULT.ssiap_overlaps > 0) statusEl.textContent += " " + t("ssiap_overlap_note").replace("{n}", LAST_RESULT.ssiap_overlaps);
     statusEl.className = "status-msg ok";
     hideOvertimePanel();
     populateHighlightSelect();

@@ -798,6 +798,10 @@ def generate_planning(payload: schemas.GenerateIn):
             "relaxed_block3": result.relaxed_block3,
             # v25.22: True = a febbraio sono servite fino a 4 persone di notte.
             "relaxed_night4": result.relaxed_night4,
+            # v25.24: regola capo squadra (SSIAP 2) non insieme: saltata se sono più di 3,
+            # altrimenti quanti turni li vedono comunque insieme.
+            "ssiap_skipped": result.ssiap_skipped,
+            "ssiap_overlaps": result.ssiap_overlaps,
         }
     finally:
         db.close()
