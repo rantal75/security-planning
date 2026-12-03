@@ -68,6 +68,9 @@ class Employee(Base):
     # v25.18: posizione scelta dall'utente nell'elenco (0 = primo). NULL = mai
     # ordinato: resta nell'ordine di inserimento, dopo chi è già ordinato.
     sort_order = Column(Integer, nullable=True)
+    # v25.25: "AAAA-MM" = primo mese di un nuovo agente, che in quel mese viene
+    # affiancato a colleghi (vedi trainee.py). NULL = agente normale.
+    new_from = Column(String, nullable=True)
 
     def to_dict(self):
         return {
@@ -84,6 +87,7 @@ class Employee(Base):
             "is_temp": self.is_temp,
             "custom_weight": self.custom_weight,
             "sort_order": self.sort_order,
+            "new_from": self.new_from,
         }
 
 

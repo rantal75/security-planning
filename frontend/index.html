@@ -6,7 +6,7 @@
 <title>Gestione Sicurezza — Planning Turni</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=25.24">
+<link rel="stylesheet" href="style.css?v=25.25">
 </head>
 <body>
 
@@ -118,6 +118,10 @@
     <symbol id="icon-arrow-down" viewBox="0 0 24 24">
       <path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
+    <symbol id="icon-user-plus" viewBox="0 0 24 24">
+      <circle cx="9.5" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M3 19.5c0-3.3 2.9-5.5 6.5-5.5 1.2 0 2.3.2 3.2.7M18 11v6M15 14h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
     <symbol id="icon-star" viewBox="0 0 24 24">
       <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
     </symbol>
@@ -133,7 +137,7 @@
         <span class="brand-title" data-i18n="app_title">Gestione Sicurezza</span>
         <span class="brand-sub" data-i18n="app_sub">Planning turni H24</span>
       </div>
-      <span class="version-tag" title="Versione applicazione">v25.24</span>
+      <span class="version-tag" title="Versione applicazione">v25.25</span>
     </div>
     <div class="topbar-right">
       <span id="current-user" class="current-user hidden"></span>
@@ -170,6 +174,15 @@
                 <input type="text" id="emp-firstname" required>
               </label>
             </div>
+
+            <div class="field-row checks">
+              <label class="chip"><input type="checkbox" id="emp-new"> <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-user-plus"></use></svg><span data-i18n="lbl_new_agent">Nuovo agente (affiancato per un mese)</span></label>
+              <label id="emp-new-from-wrap" class="hidden">
+                <span data-i18n="lbl_new_from">Primo mese</span>
+                <input type="month" id="emp-new-from">
+              </label>
+            </div>
+            <p id="emp-new-hint" class="status-msg hidden" data-i18n="new_agent_hint">Nel suo primo mese il nuovo agente lavora in più rispetto alla squadra e viene messo, quando possibile, sui turni dove ci sono già almeno 3 colleghi. Dal mese dopo è un agente normale.</p>
 
             <button type="button" id="btn-toggle-advanced" class="btn ghost small" data-i18n="btn_show_advanced">▸ Opzioni avanzate (preferenze, ruolo)</button>
 
@@ -433,6 +446,6 @@
   </div>
 </div>
 
-<script src="app.js?v=25.24"></script>
+<script src="app.js?v=25.25"></script>
 </body>
 </html>

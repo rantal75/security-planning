@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, models, schemas
 from .database import SessionLocal, init_db
+from . import trainee as trainee_mod
 from .engine import ASSIGNABLE_TYPES, ShiftEngine, holiday_groups_from_december
 from .excel_export import build_excel
 
@@ -753,8 +754,13 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
     numero massimo di giorni extra concessi — vedi engine.py."""
     employees = _load_employees(db)
     constraints = _load_constraints_map(db, year, month)
+    # v25.25: i nuovi agenti nel loro primo mese NON passano dal motore (resta com'è):
+    # il motore genera la squadra normale e trainee.py li aggiunge sopra.
+    trainees = [e for e in employees if trainee_mod.is_training(e, year, month)]
+    trainee_ids = {e["id"] for e in trainees}
     engine = ShiftEngine(
-        employees, year, month, constraints, chef_present,
+        [e for e in employees if e["id"] not in trainee_ids], year, month,
+        {k: v for k, v in constraints.items() if k[1] not in trainee_ids}, chef_present,
         overtime_ids=set(overtime_employee_ids or []),
         overtime_max_extra=overtime_max_extra,
         holiday_history=_load_holiday_history(db, before_year=year) if month == 12 else None,
@@ -766,6 +772,9 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
         # più probabile invece del solo "Nessuna soluzione trovata" (vedi
         # ShiftEngine._diagnose in engine.py) — richiesta utente 2026-09-25.
         raise HTTPException(409, {"error": result.error or "no_solution", "diagnosis": result.diagnosis})
+
+    if trainees:
+        trainee_mod.apply_trainees(result, trainees, constraints, year, month)
 
     overrides = _load_overrides_map(db, year, month)
     _apply_overrides(result.days, overrides)
@@ -802,6 +811,8 @@ def generate_planning(payload: schemas.GenerateIn):
             # altrimenti quanti turni li vedono comunque insieme.
             "ssiap_skipped": result.ssiap_skipped,
             "ssiap_overlaps": result.ssiap_overlaps,
+            # v25.25: nuovi agenti in affiancamento: turni e quanti con >= 3 colleghi.
+            "trainees": getattr(result, "trainees", {}),
         }
     finally:
         db.close()

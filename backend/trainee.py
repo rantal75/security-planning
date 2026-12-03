@@ -1,0 +1,162 @@
+"""trainee.py — Nuovo agente in affiancamento (v25.25).
+
+Il motore (engine.py) NON viene toccato e NON vede il nuovo agente: nel suo primo
+mese genera il planning della squadra normale. Qui il nuovo agente viene aggiunto
+"sopra", come soprannumerario (non conta nella copertura minima né nei massimi di
+presenza), scegliendogli i turni in cui ci sono già almeno MIN_COLLEAGUES colleghi.
+Se in un turno i colleghi sono meno, ci va solo quando non si può fare diversamente.
+
+Per il resto segue le regole personali di tutti gli altri: nessuna Giornata dopo una
+Notte, 2 riposi dopo un blocco di notti, mai 4 giorni di lavoro o di riposo di fila,
+niente giorno isolato, quota di giorni di lavoro (formula "Sacri 15"), almeno 4
+Giornate dal lunedì al venerdì, notti come chi non ha preferenze. Ferie, malattia e
+vincoli manuali messi per lui valgono come per gli altri. Se con le sue assenze le
+regole non bastano, si allentano a gradini (vedi _solve) invece di fallire.
+"""
+
+from __future__ import annotations
+
+import calendar
+from datetime import date
+
+from ortools.sat.python import cp_model
+
+from .engine import JOLLY_NIGHTS, MIN_WEEKDAY_DAYS, NO_PREF_NIGHTS, NOMINAL_WORK_DAYS
+
+MIN_COLLEAGUES = 3          # colleghi già presenti nel turno, oltre a lui
+TEAM_FULL_SCORE = 1000      # turno con almeno MIN_COLLEAGUES colleghi
+TEAM_PARTIAL_SCORE = 100    # per ogni collega, se sono meno
+
+
+def is_training(emp: dict, year: int, month: int) -> bool:
+    """Il nuovo agente è in affiancamento solo nel mese indicato in `new_from`."""
+    return (not emp.get("is_titular")) and emp.get("new_from") == f"{year}-{month:02d}"
+
+
+def _quota(nd: int, absent_days: int) -> tuple[int, int]:
+    """Giorni di lavoro e di riposo dovuti: stessa formula del motore (Sacri 15)."""
+    riposo_teorico = nd - NOMINAL_WORK_DAYS
+    presenza = nd - absent_days
+    riposo_dovuto = int((presenza * riposo_teorico / nd) + 0.5)
+    return max(0, presenza - riposo_dovuto), riposo_dovuto
+
+
+def _solve(nd, year, month, regs_g, regs_n, cons, target, jolly, level):
+    """level 0 = tutte le regole; 1 = senza ritmo 2-2 e rientro dalle ferie;
+    2 = senza minimo di Giornate feriali e senza limiti sulle notti;
+    3 = solo sicurezza fisica, quota come massimo."""
+    m = cp_model.CpModel()
+    g = {d: m.NewBoolVar(f"g{d}") for d in range(1, nd + 1)}
+    n = {d: m.NewBoolVar(f"n{d}") for d in range(1, nd + 1)}
+    work, rest, absent = {}, {}, {}
+    for d in range(1, nd + 1):
+        absent[d] = 1 if cons.get(d) in ("ferie", "malattia") else 0
+        work[d] = m.NewBoolVar(f"w{d}")
+        rest[d] = m.NewBoolVar(f"r{d}")
+        m.Add(g[d] + n[d] <= 1)
+        m.Add(work[d] == g[d] + n[d])
+        m.Add(rest[d] == 1 - work[d] - absent[d])
+        if absent[d] or cons.get(d) in ("riposo", "recupero"):
+            m.Add(work[d] == 0)
+        if cons.get(d) == "giorno":
+            m.Add(g[d] == 1)
+        if cons.get(d) == "notte":
+            m.Add(n[d] == 1)
+
+    # sicurezza fisica (sempre)
+    for d in range(1, nd):
+        m.Add(n[d] + g[d + 1] <= 1)
+    for d in range(1, nd - 1):
+        m.Add(work[d + 2] == 0).OnlyEnforceIf([n[d], work[d + 1].Not()])
+    for d in range(1, nd - 2):
+        m.Add(sum(work[d + i] for i in range(4)) <= 3)
+
+    if level <= 1:
+        for d in range(1, nd - 2):
+            m.Add(sum(rest[d + i] for i in range(4)) <= 3)
+    if level == 0:
+        for d in range(1, nd):
+            if absent[d] and not absent.get(d + 1, 0):
+                r = d + 1
+                while r <= nd and cons.get(r) in ("riposo", "recupero"):
+                    r += 1
+                if r <= nd and not absent.get(r, 0):
+                    m.Add(work[r] == 1)
+        if not jolly:
+            for d in range(2, nd):
+                if not (absent[d - 1] or absent[d + 1]):
+                    m.AddBoolOr([work[d - 1].Not(), rest[d].Not(), work[d + 1].Not()])
+                m.AddBoolOr([rest[d - 1].Not(), work[d].Not(), rest[d + 1].Not()])
+
+    if level <= 1:
+        weekdays = [d for d in range(1, nd + 1) if date(year, month, d).weekday() < 5]
+        req = MIN_WEEKDAY_DAYS * target // NOMINAL_WORK_DAYS if jolly else MIN_WEEKDAY_DAYS
+        m.Add(sum(g[d] for d in weekdays) >= min(req, target))
+        n_min, n_max = JOLLY_NIGHTS if jolly else NO_PREF_NIGHTS
+        m.AddLinearConstraint(sum(n[d] for d in range(1, nd + 1)), min(n_min, target), n_max)
+
+    if level >= 3:
+        m.Add(sum(work[d] for d in range(1, nd + 1)) <= target)
+    else:
+        m.Add(sum(work[d] for d in range(1, nd + 1)) == target)
+
+    def score(regs):
+        return TEAM_FULL_SCORE if regs >= MIN_COLLEAGUES else TEAM_PARTIAL_SCORE * regs
+
+    m.Maximize(sum(g[d] * score(regs_g[d]) + n[d] * score(regs_n[d]) for d in range(1, nd + 1)))
+
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = 10
+    solver.parameters.num_search_workers = 1   # risultato sempre identico a parità di dati
+    solver.parameters.random_seed = 1
+    status = solver.Solve(m)
+    if status not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
+        return None
+    out = {}
+    for d in range(1, nd + 1):
+        if solver.Value(g[d]):
+            out[d] = "giorno"
+        elif solver.Value(n[d]):
+            out[d] = "notte"
+        elif absent[d]:
+            out[d] = cons[d]
+        else:
+            out[d] = "riposo"
+    return out
+
+
+def apply_trainees(result, trainees: list[dict], constraints: dict, year: int, month: int) -> dict:
+    """Aggiunge i nuovi agenti al planning già generato dal motore (`result.days` e le
+    quote). Ritorna {id: {shifts, with_team, min_colleagues, relaxed}}."""
+    nd = calendar.monthrange(year, month)[1]
+    # colleghi per turno PRIMA di aggiungere chiunque: un altro nuovo agente non conta
+    regs_g = {d: len(result.days[d]["giorno"]) for d in range(1, nd + 1)}
+    regs_n = {d: len(result.days[d]["notte"]) for d in range(1, nd + 1)}
+    info = {}
+    for emp in trainees:
+        eid = emp["id"]
+        cons = {d: t for (d, e), t in constraints.items() if e == eid}
+        abs_days = sum(1 for t in cons.values() if t in ("ferie", "malattia"))
+        target, rest_due = _quota(nd, abs_days)
+        plan, level = None, 0
+        while plan is None and level <= 3:
+            plan = _solve(nd, year, month, regs_g, regs_n, cons, target, abs_days > 0, level)
+            if plan is None:
+                level += 1
+        if plan is None:   # non dovrebbe succedere: solo giorni di riposo, la UI lo segnala
+            plan = {d: ("riposo" if cons.get(d) not in ("ferie", "malattia") else cons[d]) for d in range(1, nd + 1)}
+            level = 4
+        for d, kind in plan.items():
+            result.days[d][kind].append(eid)
+        shifts = sum(1 for k in plan.values() if k in ("giorno", "notte"))
+        with_team = sum(
+            1 for d, k in plan.items()
+            if (k == "giorno" and regs_g[d] >= MIN_COLLEAGUES) or (k == "notte" and regs_n[d] >= MIN_COLLEAGUES)
+        )
+        result.targets[eid] = target
+        result.riposi_dovuti[eid] = rest_due
+        result.night_targets[eid] = JOLLY_NIGHTS if abs_days else NO_PREF_NIGHTS
+        info[eid] = {"shifts": shifts, "with_team": with_team,
+                     "min_colleagues": MIN_COLLEAGUES, "relaxed": level}
+    result.trainees = info
+    return info

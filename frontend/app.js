@@ -11,6 +11,10 @@ const I18N = {
     staff_form_title: "Aggiungi / modifica dipendente",
     lbl_lastname: "Cognome", lbl_firstname: "Nome",
     pref_limits_hint: "Limiti al mese: Pref. Notte 8–10 notti · Pref. Giorno 8–10 Giornate · senza preferenza 3–7 notti. Per tutti almeno 4 Giornate dal lunedì al venerdì. Con ferie o malattia nel mese le preferenze non valgono.",
+    lbl_new_agent: "Nuovo agente (affiancato per un mese)", lbl_new_from: "Primo mese",
+    new_agent_hint: "Nel suo primo mese il nuovo agente lavora in più rispetto alla squadra e viene messo, quando possibile, sui turni dove ci sono già almeno 3 colleghi. Dal mese dopo è un agente normale.",
+    new_badge: "Nuovo agente dal {m}",
+    trainee_note: "Nuovo agente {name}: {k} turni su {n} con almeno 3 colleghi.",
     lbl_pref_night: "Pref. Notte", lbl_pref_day: "Pref. Giorno", lbl_pref_33: "Pref. 3-3", lbl_pref_weekend: "Pref. 3 weekend",
     lbl_titular: "Titolare", lbl_adjoint: "Aggiunto", lbl_equipe: "Capo squadra (SSIAP 2)", lbl_temp: "Temporaneo",
     lbl_weight: "Peso gerarchico personalizzato (opzionale)",
@@ -160,6 +164,10 @@ const I18N = {
     staff_form_title: "Ajouter / modifier un agent",
     lbl_lastname: "Nom", lbl_firstname: "Prénom",
     pref_limits_hint: "Limites par mois : Préf. Nuit 8–10 nuits · Préf. Jour 8–10 journées · sans préférence 3–7 nuits. Pour tous au moins 4 journées du lundi au vendredi. Avec congés ou maladie dans le mois, les préférences ne s'appliquent pas.",
+    lbl_new_agent: "Nouvel agent (accompagné un mois)", lbl_new_from: "Premier mois",
+    new_agent_hint: "Pendant son premier mois le nouvel agent s'ajoute à l'équipe et est placé, si possible, sur les postes où il y a déjà au moins 3 collègues. Dès le mois suivant c'est un agent normal.",
+    new_badge: "Nouvel agent depuis {m}",
+    trainee_note: "Nouvel agent {name} : {k} postes sur {n} avec au moins 3 collègues.",
     lbl_pref_night: "Préf. Nuit", lbl_pref_day: "Préf. Jour", lbl_pref_33: "Préf. 3-3", lbl_pref_weekend: "Préf. 3 week-ends",
     lbl_titular: "Titulaire", lbl_adjoint: "Adjoint", lbl_equipe: "Chef d'équipe (SSIAP 2)", lbl_temp: "Temporaire",
     lbl_weight: "Poids hiérarchique personnalisé (optionnel)",
@@ -456,6 +464,7 @@ function renderEmployeeList() {
     if (e.pref_weekend) { icons.push(icon("calendar")); roleLabels.push(t("lbl_pref_weekend")); }
     // v25.12: utenti "limitati" vedono solo il nome (niente icone né descrizione)
     if (LIMITED) { icons.length = 0; roleLabels.length = 0; }
+    if (e.new_from) { icons.unshift(icon("user-plus")); roleLabels.unshift(t("new_badge").replace("{m}", e.new_from)); }  // v25.25
     const badge = document.createElement("div");
     badge.className = "emp-badge";
     badge.title = roleLabels.join(" · ");
@@ -505,6 +514,9 @@ function fillEmployeeForm(e) {
   document.getElementById("emp-equipe").checked = e.is_equipe;
   document.getElementById("emp-temp").checked = e.is_temp;
   document.getElementById("emp-weight").value = e.custom_weight ?? "";
+  document.getElementById("emp-new").checked = !!e.new_from;
+  document.getElementById("emp-new-from").value = e.new_from || "";
+  syncNewAgentFields();
   // Apri automaticamente le opzioni avanzate se il dipendente ne ha già
   // impostata almeno una, così modificandolo non "sparisce" nulla.
   const hasAdvanced = e.pref_night || e.pref_day || e.pref_33 || e.pref_weekend || e.is_titular
@@ -515,8 +527,22 @@ function fillEmployeeForm(e) {
 document.getElementById("btn-clear-form").addEventListener("click", () => {
   document.getElementById("employee-form").reset();
   document.getElementById("emp-id-hidden").value = "";
+  syncNewAgentFields();
   setAdvancedOpen(false);
 });
+
+// v25.25: "Nuovo agente": mostra il mese di inizio, proposto = mese scelto nella tab Planning.
+function syncNewAgentFields() {
+  const on = document.getElementById("emp-new").checked;
+  document.getElementById("emp-new-from-wrap").classList.toggle("hidden", !on);
+  document.getElementById("emp-new-hint").classList.toggle("hidden", !on);
+  const input = document.getElementById("emp-new-from");
+  if (on && !input.value) {
+    const { year, month } = currentPeriod();
+    input.value = `${year}-${String(month).padStart(2, "0")}`;
+  }
+}
+document.getElementById("emp-new").addEventListener("change", syncNewAgentFields);
 
 document.getElementById("employee-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -532,10 +558,13 @@ document.getElementById("employee-form").addEventListener("submit", async (ev) =
     is_equipe: document.getElementById("emp-equipe").checked,
     is_temp: document.getElementById("emp-temp").checked,
     custom_weight: document.getElementById("emp-weight").value ? parseInt(document.getElementById("emp-weight").value) : null,
+    new_from: document.getElementById("emp-new").checked && document.getElementById("emp-new-from").value
+      ? document.getElementById("emp-new-from").value : null,
   };
   await api("/employees", { method: "POST", body: JSON.stringify(payload) });
   document.getElementById("employee-form").reset();
   document.getElementById("emp-id-hidden").value = "";
+  syncNewAgentFields();
   setAdvancedOpen(false);
   await loadEmployees();
 });
@@ -552,6 +581,13 @@ function renderEmployeeSelects() {
 
 // v25.18: ordine scelto dall'utente. EMPLOYEES arriva già in quell'ordine dal
 // server; gli id sconosciuti (es. esterni Boss) vanno in fondo.
+// v25.25: nuovo agente nel suo primo mese (quello mostrato nel planning)
+function isTrainee(id) {
+  if (!LAST_RESULT) return false;
+  const e = EMPLOYEES.find(x => x.id === id);
+  return !!(e && e.new_from === `${LAST_RESULT.year}-${String(LAST_RESULT.month).padStart(2, "0")}`);
+}
+
 function orderIndex(id) {
   const i = EMPLOYEES.findIndex(e => e.id === id);
   return i === -1 ? EMPLOYEES.length : i;
@@ -921,6 +957,9 @@ async function doGenerate() {
     statusEl.textContent = otCount > 0 ? t("overtime_used_ok").replace("{n}", otCount) : t("generated_ok");
     if (LAST_RESULT.relaxed_block3) statusEl.textContent += " " + t("relaxed_note");
     if (LAST_RESULT.relaxed_night4) statusEl.textContent += " " + t("relaxed_night4_note");
+    Object.entries(LAST_RESULT.trainees || {}).forEach(([id, tr]) => {
+      statusEl.textContent += " " + t("trainee_note").replace("{name}", employeeName(id)).replace("{k}", tr.with_team).replace("{n}", tr.shifts);
+    });
     if (LAST_RESULT.ssiap_skipped) statusEl.textContent += " " + t("ssiap_skipped_note");
     else if (LAST_RESULT.ssiap_overlaps > 0) statusEl.textContent += " " + t("ssiap_overlap_note").replace("{n}", LAST_RESULT.ssiap_overlaps);
     statusEl.className = "status-msg ok";
@@ -1046,6 +1085,7 @@ function renderPlanningTable() {
       .slice().sort((a, b) => orderIndex(a) - orderIndex(b))
       .map(id => {
         let s = shortName(id);
+        if (isTrainee(id)) s = `<span class="trainee-name" title="${t("new_badge").replace("{m}", LAST_RESULT.year + "-" + String(LAST_RESULT.month).padStart(2, "0"))}">${s}</span>`;
         if (highlight && s === shortName(highlight)) s = `<mark class="hl">${s}</mark>`;
         if (otToday.has(id)) s = `<span class="ot-name" title="${t("overtime_panel_title")}">${s}</span>`;
         if (varAbsent.has(`${d}|${id}`)) s = `<span class="var-abs" title="${t("var_title")}">${s}</span>`;

@@ -326,6 +326,31 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   Le correzioni manuali successive alla generazione non ricalcolano il
   conteggio.
 
+- **v25.25** — Nuovo agente in affiancamento, SENZA toccare `engine.py`.
+  Colonna `employees.new_from` ("AAAA-MM", migrazione automatica; schema
+  con `pattern`). `_generate_full` (main.py) toglie dal motore gli agenti con
+  `trainee.is_training(e, year, month)` (new_from == mese generato) e i loro
+  vincoli; il motore genera la squadra normale; poi
+  `trainee.apply_trainees()` (nuovo `backend/trainee.py`, CP-SAT piccolo,
+  1 thread, `random_seed=1`: ripetibile) aggiunge il nuovo agente SOPRA come
+  soprannumerario (non conta nelle coperture 2-4/2-3): massimizza i turni con
+  >= `MIN_COLLEAGUES`=3 colleghi già presenti (punteggio 1000, altrimenti
+  100 per collega) con le regole personali (giorno dopo notte, 2 riposi dopo
+  le notti, max 3 lavoro/riposo di fila, niente giorno isolato, quota Sacri
+  15, >= 4 Giornate lun-ven, notti 3-7, ferie/malattia/riposo/giorno/notte
+  suoi). Se non esce, allenta a gradini (livello 0-3, `relaxed`). Scrive anche
+  targets/riposi_dovuti/night_targets per lui. `/api/planning/generate`
+  aggiunge `trainees` {id: {shifts, with_team, min_colleagues, relaxed}}.
+  Frontend: casella `#emp-new` + `#emp-new-from` (proposto il mese del
+  planning, `syncNewAgentFields`), etichetta "Nuovo agente dal ..." nel
+  badge (anche per i limitati), `isTrainee()` → nome sottolineato
+  (`.trainee-name`) nelle celle, `trainee_note` dopo la generazione. Dal mese
+  dopo è un agente normale (passa dal motore). Interpretazione: "squadra di
+  almeno tre persone" = almeno 3 COLLEGHI nel turno, oltre a lui. Limite
+  noto: due nuovi agenti nello stesso mese ricevono gli stessi turni.
+  Provato (copie): 14 mesi, 13-15/15 turni con >= 3 colleghi, assenze,
+  salvataggio, Excel, mese successivo, migrazione.
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su

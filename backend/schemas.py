@@ -24,6 +24,7 @@ class EmployeeIn(BaseModel):
     is_equipe: bool = False
     is_temp: bool = False
     custom_weight: Optional[int] = None
+    new_from: Optional[str] = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")  # v25.25
 
 
 class EmployeeOut(EmployeeIn):
