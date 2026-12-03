@@ -252,6 +252,29 @@ input:focus, select:focus, button:focus-visible {
 .emp-badge .del { display: flex; color: var(--alert); padding-left: 4px; cursor: pointer; }
 .emp-badge .del .icon { width: 12px; height: 12px; }
 
+/* ---------- Mese precedente (v25.27) ---------- */
+#continuity-overlay .hidden { display: none; }
+#continuity-overlay { z-index: 101; align-items: flex-start; overflow-y: auto; }
+.continuity-box { width: min(760px, 100%); margin: 24px auto; background: var(--panel-raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
+.continuity-box h2 { margin: 0 0 6px; font-size: 16px; }
+.continuity-box h3 { margin: 16px 0 4px; font-size: 14px; }
+.cont-section.hidden { display: none; }
+.cont-table-wrap { overflow-x: auto; }
+.cont-table { border-collapse: collapse; font-size: 13px; width: 100%; }
+.cont-table th, .cont-table td { padding: 4px 6px; text-align: center; border-bottom: 1px solid var(--border); }
+.cont-table th:first-child, .cont-table td:first-child { text-align: left; white-space: nowrap; }
+.cont-table tr.cont-warn td:first-child { color: var(--amber); }
+.cont-table tr.cont-all td { background: var(--panel); }
+.cont-sel { width: 60px; padding: 4px 6px; }
+.cont-recovery { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 14px; }
+.cont-recovery label { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.cont-recovery input { width: 64px; }
+.cont-history-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.cont-history-line .lbl { width: 130px; color: var(--text-dim); font-size: 12.5px; }
+.cont-chip { border: 1px solid var(--border); background: transparent; color: var(--text-dim); border-radius: var(--radius); padding: 3px 9px; font-size: 12px; cursor: pointer; }
+.cont-chip.on { border-color: var(--amber); color: var(--amber); font-weight: 600; }
+@media print { #continuity-overlay { display: none !important; } }
+
 /* ---------- Nuovo agente (v25.25) ---------- */
 #emp-new-from-wrap.hidden, #emp-new-hint.hidden { display: none; }
 .trainee-name { text-decoration: underline dotted; text-underline-offset: 2px; }

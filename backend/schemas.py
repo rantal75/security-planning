@@ -69,6 +69,20 @@ class ExportIn(BaseModel):
     lang: str = "IT"
 
 
+class ContinuityIn(BaseModel):
+    """v25.27: ultimi giorni del mese precedente, per dipendente (dal più vecchio al più recente)."""
+    shifts: dict[str, list[Optional[str]]]
+
+
+class RecoveryOpeningIn(BaseModel):
+    values: dict[str, int]  # employee_id -> giorni di recupero già maturati
+
+
+class HolidayYearIn(BaseModel):
+    natale: list[str] = Field(default_factory=list)
+    capodanno: list[str] = Field(default_factory=list)
+
+
 class HolidayHistoryIn(BaseModel):
     year: int = Field(ge=2000, le=2100)  # anno del dicembre
     employee_id: str

@@ -205,6 +205,13 @@ class EngineResult:
     ssiap_active: bool = False
     ssiap_skipped: bool = False
     ssiap_overlaps: int = 0
+    # v25.27: continuità col mese precedente. used = gli ultimi giorni del mese prima sono
+    # stati rispettati; dropped = il mese non usciva con quei vincoli ed è stato generato senza.
+    tail_used: bool = False
+    tail_dropped: bool = False
+    # v25.27: quante regole a cavallo sono state applicate: 0 = tutte, 1 = solo quelle di sicurezza,
+    # 2 = solo "mai Giornata dopo Notte", 3 = nessuna (dropped)
+    tail_level: int = 0
 
 
 class ShiftEngine:
@@ -217,7 +224,8 @@ class ShiftEngine:
                  holiday_history: Optional[dict[str, dict[str, list[int]]]] = None,
                  prev_december: Optional[dict] = None, holiday_rule: bool = True,
                  allow_two_block3: bool = False, prefs_rule: bool = True,
-                 allow_night4: bool = False):
+                 allow_night4: bool = False,
+                 prev_tail: Optional[dict[str, list[str]]] = None):
         """
         employees: lista di dict dipendente (id, first_name, last_name,
             pref_night, pref_day, pref_33, is_titular, is_adjoint, is_equipe,
@@ -245,6 +253,12 @@ class ShiftEngine:
             attiva generate() da solo, solo se il mese è impossibile.
         prefs_rule: False toglie i limiti per preferenza e il minimo di Giornate
             feriali; usato solo dalla diagnosi (vedi _diagnose).
+        prev_tail: {employee_id: [ultimi giorni del mese PRIMA, dal più vecchio al più
+            recente]} con valori giorno/notte/riposo/ferie/malattia (v25.27). Serve a far
+            continuare le regole (niente Giornata dopo Notte, 2 riposi dopo le notti, mai 4
+            giorni di lavoro o di riposo di fila, niente giorno isolato, rientro dalle ferie)
+            a cavallo dei due mesi. None = come prima. Se il mese non esce con questi
+            vincoli, generate() allenta le regole a gradini (tail_level) fino a toglierle.
         allow_night4: True ammette fino a 4 persone di notte. Non va passato a
             mano: lo attiva generate() da solo, solo a febbraio e solo se il
             mese è impossibile anche con i blocchi da 3 allentati.
@@ -261,6 +275,8 @@ class ShiftEngine:
         self.ssiap_active = False
         self.ssiap_skipped = False
         self.allow_night4 = allow_night4
+        self.prev_tail = prev_tail
+        self.tail_level = 0   # 0 = tutte le regole a cavallo; 1 = solo sicurezza; 2 = solo Giornata dopo Notte; 3 = nessuna
         self.holiday_history = holiday_history or {}
         self.prev_december = prev_december
         self.holiday_rule = holiday_rule
@@ -348,7 +364,7 @@ class ShiftEngine:
                      prefs_rule: bool = self.prefs_rule) -> bool:
             probe = ShiftEngine(self.employees, self.year, self.month, constraints, self.chef_present,
                                 overtime_ids=self.overtime_ids, overtime_max_extra=self.overtime_max_extra,
-                                holiday_history=self.holiday_history, prev_december=self.prev_december,
+                                holiday_history=self.holiday_history, prev_december=self.prev_december, prev_tail=self.prev_tail,
                                 holiday_rule=holiday_rule, prefs_rule=prefs_rule)
             return probe.generate(time_limit=time_limit, feasibility_only=True, diagnose=False).ok
 
@@ -553,8 +569,63 @@ class ShiftEngine:
                     if r <= nd and not is_abs.get((w, r), 0):
                         model.Add(work[w, r] == 1)
 
+            # --- Continuità col mese precedente (v25.27): sicurezza fisica ---
+            # Solo se si conoscono gli ultimi giorni del mese prima. Senza, non si aggiunge nulla.
+            tail = self._tail_for(eid)
+            if tail:
+                last = tail[-1]
+                prev = tail[-2] if len(tail) >= 2 else None
+                prev2 = tail[-3] if len(tail) >= 3 else None
+                is_w = lambda x: x is not None and x[1] == "W"
+                is_r = lambda x: x is not None and x[1] == "R"
+                is_a = lambda x: x is not None and x[1] == "A"
+                kw = lambda x: 1 if is_w(x) else 0
+                kr = lambda x: 1 if is_r(x) else 0
+                lvl = self.tail_level
+                # mai Giornata dopo Notte (sempre, finché c'è la continuità)
+                if last[0] == "notte":
+                    model.Add(x_day[w, 1] == 0)
+                # livello 0-1: dopo un blocco di notti almeno 2 riposi; mai 4 giorni di lavoro di fila
+                if lvl <= 1:
+                    if last[0] == "notte" and nd >= 2:
+                        model.Add(work[w, 2] == 0).OnlyEnforceIf(work[w, 1].Not())
+                    if prev is not None and prev[0] == "notte" and not is_w(last):
+                        model.Add(work[w, 1] == 0)
+                    if nd >= 3:
+                        model.Add(kw(last) + sum(work[w, i] for i in (1, 2, 3)) <= 3)
+                    if prev is not None and nd >= 2:
+                        model.Add(kw(prev) + kw(last) + work[w, 1] + work[w, 2] <= 3)
+                    if prev2 is not None:
+                        model.Add(kw(prev2) + kw(prev) + kw(last) + work[w, 1] <= 3)
+                # livello 0: mai 4 giorni di riposo di fila; rientro dalle ferie
+                if lvl == 0:
+                    if nd >= 3:
+                        model.Add(kr(last) + sum(rest[w, i] for i in (1, 2, 3)) <= 3)
+                    if prev is not None and nd >= 2:
+                        model.Add(kr(prev) + kr(last) + rest[w, 1] + rest[w, 2] <= 3)
+                    if prev2 is not None:
+                        model.Add(kr(prev2) + kr(prev) + kr(last) + rest[w, 1] <= 3)
+                # rientro dalle ferie: il primo giorno utile dopo l'assenza si lavora
+                if lvl == 0 and is_a(last) and not is_abs[w, 1]:
+                    r = 1
+                    while r <= nd and self.manual_constraints.get((r, eid)) in ("riposo", "recupero"):
+                        r += 1
+                    if r <= nd and not is_abs.get((w, r), 0):
+                        model.Add(work[w, r] == 1)
+
             # --- Ritmo 2-2 (Sez. 4), rilassato per i Jolly ---
             if not self.is_jolly[eid]:
+                if tail and self.tail_level == 0:
+                    # niente giorno di riposo isolato a cavallo dei due mesi
+                    if prev is not None and is_w(prev) and is_r(last) and not is_abs[w, 1]:
+                        model.Add(work[w, 1] == 0)
+                    if is_w(last) and nd >= 2 and not is_abs[w, 2]:
+                        model.AddBoolOr([rest[w, 1].Not(), work[w, 2].Not()])
+                    # niente giorno di lavoro isolato a cavallo dei due mesi
+                    if prev is not None and is_r(prev) and is_w(last):
+                        model.Add(rest[w, 1] == 0)
+                    if is_r(last) and nd >= 2:
+                        model.AddBoolOr([work[w, 1].Not(), rest[w, 2].Not()])
                 # Nessun giorno di riposo isolato (blocco minimo di riposo = 2),
                 # eccetto in prossimità di un'assenza (sincronizzazione post-ferie).
                 for d in range(2, nd):
@@ -570,7 +641,8 @@ class ShiftEngine:
                 is_start = {}
                 for d in range(1, nd + 1):
                     is_start[d] = model.NewBoolVar(f"start_{w}_{d}")
-                    prev_work = work[w, d - 1] if d > 1 else model.NewConstant(0)
+                    prev_work = (work[w, d - 1] if d > 1
+                                 else model.NewConstant(1 if (tail and self.tail_level == 0 and tail[-1][1] == "W") else 0))
                     model.Add(is_start[d] <= work[w, d])
                     model.Add(is_start[d] <= 1 - prev_work)
                     model.Add(is_start[d] >= work[w, d] - prev_work)
@@ -731,6 +803,16 @@ class ShiftEngine:
             return self.generate(time_limit=time_limit, feasibility_only=feasibility_only,
                                  diagnose=diagnose)
 
+        if (status == cp_model.INFEASIBLE and self.prev_tail and self.tail_level < 3
+                and self.allow_two_block3 and (self.month != 2 or self.allow_night4)):
+            # Ultimi ripieghi (v25.27): il mese non esce nemmeno con i ripieghi precedenti
+            # rispettando gli ultimi giorni del mese prima. Si allentano a gradini (prima si
+            # tolgono le regole di ritmo, poi quelle di sicurezza, in ultimo tutte): meglio un
+            # planning con meno continuità (segnalato) che nessun planning.
+            self.tail_level += 1
+            return self.generate(time_limit=time_limit, feasibility_only=feasibility_only,
+                                 diagnose=diagnose)
+
         if status not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
             diagnosis = self._diagnose() if diagnose else []
             return EngineResult(ok=False, error="no_solution", diagnosis=diagnosis)
@@ -800,10 +882,22 @@ class ShiftEngine:
             overtime_days=overtime_days,
             relaxed_block3=self.allow_two_block3,
             relaxed_night4=self.allow_night4,
+            tail_used=bool(self.prev_tail) and self.tail_level < 3,
+            tail_dropped=bool(self.prev_tail) and self.tail_level >= 3,
+            tail_level=self.tail_level if self.prev_tail else 0,
             ssiap_active=self.ssiap_active,
             ssiap_skipped=self.ssiap_skipped,
             ssiap_overlaps=self._count_ssiap_overlaps(days_out) if self.ssiap_active else 0,
         )
+
+    def _tail_for(self, eid: str):
+        """Ultimi giorni del mese prima per `eid` come [(nome, 'W'|'R'|'A')], dal più vecchio al
+        più recente; None se non ci sono o se sono stati scartati (tail_dropped)."""
+        if self.tail_level >= 3 or not self.prev_tail:
+            return None
+        cls = {"giorno": "W", "notte": "W", "riposo": "R", "ferie": "A", "malattia": "A"}
+        out = [(r, cls[r]) for r in (self.prev_tail.get(eid) or []) if r in cls]
+        return out or None
 
     def _count_ssiap_overlaps(self, days_out: dict) -> int:
         """Turni (Giornata o Notte di un giorno) in cui almeno due capo squadra lavorano insieme."""

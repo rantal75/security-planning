@@ -6,7 +6,7 @@
 <title>Gestione Sicurezza — Planning Turni</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=25.26">
+<link rel="stylesheet" href="style.css?v=25.27">
 </head>
 <body>
 
@@ -137,7 +137,7 @@
         <span class="brand-title" data-i18n="app_title">Gestione Sicurezza</span>
         <span class="brand-sub" data-i18n="app_sub">Planning turni H24</span>
       </div>
-      <span class="version-tag" title="Versione applicazione">v25.26</span>
+      <span class="version-tag" title="Versione applicazione">v25.27</span>
     </div>
     <div class="topbar-right">
       <span id="current-user" class="current-user hidden"></span>
@@ -268,6 +268,7 @@
         <h2><svg class="icon icon-ot" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-plus-circle"></use></svg><span data-i18n="recovery_balance_title">Bilancio giorni di recupero</span></h2>
         <p class="status-msg" data-i18n="recovery_balance_hint">Un giorno di straordinario lavorato matura un giorno di recupero. Il bilancio è cumulativo: può essere speso il mese successivo o in quello corrente (vincolo "Recupero straordinario" qui sopra).</p>
         <div id="recovery-balance-list" class="recovery-list"></div>
+        <button id="btn-recovery-opening" class="btn ghost small" type="button" data-i18n="btn_recovery_opening">Imposta saldo iniziale</button>
       </div>
 
       <div class="card">
@@ -311,6 +312,7 @@
           <span data-i18n="lbl_chef_present">Capo titolare presente</span>
         </label>
         <button id="btn-generate" class="btn primary" data-i18n="btn_generate">Genera planning</button>
+        <button id="btn-continuity" class="btn ghost" type="button"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-arrow-left"></use></svg><span data-i18n="btn_continuity">Mese precedente</span></button>
         <select id="p-highlight">
           <option value="" data-i18n="opt_none">— Evidenzia nessuno —</option>
         </select>
@@ -436,6 +438,34 @@
 
 <!-- v25.8: finestra di conferma dentro la pagina (al posto di confirm()
      del browser, che alcuni browser bloccano o rispondono "no" da soli) -->
+<!-- v25.27: finestra "Mese precedente": ultimi giorni, saldo recuperi, storico feste -->
+<div id="continuity-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true">
+  <div class="continuity-box">
+    <h2 id="continuity-title"></h2>
+    <p id="continuity-intro" class="status-msg"></p>
+    <section id="cont-tail" class="cont-section">
+      <h3 data-i18n="cont_tail_title">Ultimi giorni del mese precedente</h3>
+      <p class="status-msg" data-i18n="cont_tail_hint">Per ogni persona scegli cosa faceva: G = Giornata, N = Notte, R = Riposo, F = Ferie, M = Malattia. Lascia vuoto se non lo sai. Serve a non creare doppioni di riposi o troppi giorni di lavoro tra i due mesi.</p>
+      <div class="cont-table-wrap"><table id="cont-tail-table" class="cont-table"></table></div>
+    </section>
+    <section id="cont-recovery" class="cont-section">
+      <h3 data-i18n="cont_recovery_title">Giorni di recupero già maturati</h3>
+      <p class="status-msg" data-i18n="cont_recovery_hint">Quanti giorni di recupero ha già maturato ciascuno prima di usare il programma. Si sommano a quelli dei planning salvati.</p>
+      <div id="cont-recovery-list" class="cont-recovery"></div>
+    </section>
+    <section id="cont-history" class="cont-section">
+      <h3 data-i18n="cont_history_title">Storico Natale e Capodanno</h3>
+      <p class="status-msg" data-i18n="cont_history_hint">Chi ha lavorato Natale e Capodanno negli anni passati: il motore fa ruotare le feste su tutta la squadra. Tocca i nomi per selezionarli.</p>
+      <div id="cont-history-list"></div>
+    </section>
+    <div class="confirm-actions">
+      <button type="button" id="cont-cancel" class="btn ghost"><span data-i18n="btn_cancel">Annulla</span></button>
+      <button type="button" id="cont-skip" class="btn ghost"><span data-i18n="cont_skip">Salta</span></button>
+      <button type="button" id="cont-save" class="btn primary"><span data-i18n="cont_save">Salva</span></button>
+    </div>
+  </div>
+</div>
+
 <div id="confirm-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true">
   <div class="confirm-box">
     <p id="confirm-text"></p>
@@ -446,6 +476,6 @@
   </div>
 </div>
 
-<script src="app.js?v=25.26"></script>
+<script src="app.js?v=25.27"></script>
 </body>
 </html>

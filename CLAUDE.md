@@ -362,6 +362,38 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   Provato (14 mesi, assenze): 15/15 turni in turni da >= 3 persone, oltre
   la presenza normale solo 3 turni a febbraio. Motore non toccato.
 
+- **v25.27** — Continuità col mese precedente + saldo recuperi + storico
+  feste. MOTORE (`engine.py`, modifica ADDITIVA): parametro
+  `prev_tail` {eid: [ultimi giorni, dal più vecchio]} → `_tail_for()` e, per
+  ogni lavoratore, regole a cavallo per `tail_level` (0 = tutte: giorno dopo
+  notte, 2 riposi dopo notti, max 3 lavoro e max 3 riposo di fila, rientro
+  ferie, giorno di riposo/lavoro isolato, `is_start[1]`; 1 = sicurezza: giorno
+  dopo notte, 2 riposi dopo notti, max 3 lavoro; 2 = solo giorno dopo notte;
+  3 = nessuna). Gradini in `generate()` DOPO i ripieghi di febbraio
+  (blocchi da 3, 4 di notte): `tail_level += 1` se INFEASIBLE.
+  `EngineResult.tail_used/tail_dropped/tail_level`. Senza `prev_tail` il
+  modello CP-SAT è IDENTICO a v25.26 (confronto del protobuf su 20 casi:
+  mesi 2026-28, 13 persone, febbraio, ferie, riposi forzati, storico feste);
+  rifarlo a ogni modifica del motore. Catena di 12 mesi: 111 problemi a
+  cavallo senza tail, 0 con tail. SERVER (`main.py`): tabelle nuove
+  `continuity_tails` (ContinuityTail: ultimi 4 giorni del mese PRECEDENTE,
+  JSON) e `recovery_opening` (RecoveryOpening, entra in `_recovery_balance` e
+  `/api/recovery/balances`); `_build_prev_tail()` prende il tail dal planning
+  SALVATO del mese prima (`_tail_from_saved`, ha la precedenza e vale da
+  subito per tutti i mesi) altrimenti da quello manuale; per gennaio senza
+  dicembre salvato `_synthesize_prev_december()` ricava il 31 dicembre dal tail
+  manuale e Natale dallo storico (serve il 31, altrimenti nulla).
+  `/api/planning/generate` aggiunge `tail_used/tail_dropped/tail_level/
+  tail_source`. API: `GET/PUT/DELETE /api/continuity/{y}/{m}` (y/m = mese da
+  GENERARE; il tail si salva sul precedente), `GET/PUT /api/recovery/opening`,
+  `PUT /api/holidays/history/year/{y}` (sostituisce solo le righe `manuale`).
+  FRONTEND: finestra `#continuity-overlay` (`openContinuityModal`,
+  `ensureContinuity` chiamata da `doGenerate`; "Salta" ricordato in
+  `localStorage.planning_cont_skip`), bottoni `#btn-continuity` e
+  `#btn-recovery-opening`, note `tail_*_note`. Il trainee (v25.25) non ha
+  tail. Nota: con calendari casuali il motore scende ai gradini 1-2; con
+  calendari realistici (97% livello 0) quasi mai.
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su

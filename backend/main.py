@@ -283,6 +283,9 @@ def _recovery_balance(db: Session, employee_id: str) -> dict:
     # v25.8: ogni sostituzione su un planning salvato matura un recupero.
     earned += db.query(models.PlanningVariation).filter_by(
         employee_id=employee_id, kind="sostituzione").count()
+    # v25.27: saldo iniziale (recuperi già maturati prima di usare il programma)
+    opening = db.query(models.RecoveryOpening).get(employee_id)
+    earned += opening.days if opening else 0
     spent = (
         db.query(models.ManualConstraint)
         .filter_by(employee_id=employee_id, type="recupero")
@@ -319,6 +322,8 @@ def recovery_balances():
         )
         for eid, n in subst_rows:
             earned_map[eid] = earned_map.get(eid, 0) + n
+        for op in db.query(models.RecoveryOpening).all():  # v25.27: saldo iniziale
+            earned_map[op.employee_id] = earned_map.get(op.employee_id, 0) + op.days
         spent_map = dict(spent_rows)
         return [
             {
@@ -741,6 +746,85 @@ def _record_holidays(db: Session, year: int, month: int, days: dict):
             db.add(models.HolidayHistory(year=holiday_year, employee_id=eid, holiday=holiday, source=source))
 
 
+# ---------------------------------------------------------------------
+# Continuità col mese precedente (v25.27). Il motore riceve gli ultimi giorni del mese prima
+# (dal salvato, oppure inseriti a mano) per non creare doppioni di riposi o troppi giorni di
+# lavoro a cavallo dei due mesi.
+# ---------------------------------------------------------------------
+
+SHIFT_KINDS = ("giorno", "notte", "riposo", "ferie", "malattia")
+TAIL_DAYS = 4
+
+
+def _prev_month(year: int, month: int) -> tuple[int, int]:
+    return (year - 1, 12) if month == 1 else (year, month - 1)
+
+
+def _kind_on_day(days: dict, d: int, eid: str):
+    entry = days.get(d) or days.get(str(d)) or {}
+    for k in SHIFT_KINDS:
+        if eid in (entry.get(k) or []):
+            return k
+    return None
+
+
+def _tail_from_saved(db: Session, py: int, pm: int, worker_ids: list[str]) -> dict | None:
+    days = _load_saved_days(db, py, pm)
+    if days is None:
+        return None
+    nd = monthrange(py, pm)[1]
+    tail = {}
+    for eid in worker_ids:
+        vals = [_kind_on_day(days, d, eid) for d in range(nd - TAIL_DAYS + 1, nd + 1)]
+        while vals and vals[0] is None:   # si tiene il tratto finale con tutti i giorni noti
+            vals.pop(0)
+        if vals and all(v is not None for v in vals):
+            tail[eid] = vals
+    return tail or None
+
+
+def _build_prev_tail(db: Session, year: int, month: int, worker_ids: list[str]):
+    """(tail, fonte, dati_manuali): dal planning salvato del mese prima, altrimenti dagli ultimi
+    giorni inseriti a mano; (None, None, None) se non c'è nulla."""
+    py, pm = _prev_month(year, month)
+    tail = _tail_from_saved(db, py, pm, worker_ids)
+    if tail:
+        return tail, "salvato", None
+    row = db.query(models.ContinuityTail).filter_by(year=py, month=pm).first()
+    if row:
+        tail = {}
+        for eid, vals in (row.data.get("shifts") or {}).items():
+            suffix = []
+            for v in reversed(list(vals)):    # si tiene il tratto finale con tutti i giorni noti
+                if v not in SHIFT_KINDS:
+                    break
+                suffix.append(v)
+            if eid in worker_ids and suffix:
+                tail[eid] = suffix[::-1]
+        return (tail or None), "manuale", row.data
+    return None, None, None
+
+
+def _synthesize_prev_december(db: Session, year: int, manual: dict | None) -> dict | None:
+    """Gennaio senza dicembre salvato: la regola del 1° gennaio ha bisogno di chi ha lavorato
+    Natale (dallo storico feste) e del 31 dicembre (dagli ultimi giorni inseriti a mano).
+    Senza il 31 dicembre non si applica nulla."""
+    if not manual:
+        return None
+    days = {}
+    nat = [h.employee_id for h in db.query(models.HolidayHistory).filter_by(year=year - 1, holiday="natale")]
+    if nat:
+        days[24] = {"giorno": nat, "notte": []}
+    for i, d in enumerate(manual.get("days") or []):
+        entry = {"giorno": [], "notte": []}
+        for eid, vals in (manual.get("shifts") or {}).items():
+            v = vals[i] if i < len(vals) else None
+            if v in entry:
+                entry[v].append(eid)
+        days[d] = entry
+    return days if 31 in days else None
+
+
 def _generate_full(db: Session, year: int, month: int, chef_present: bool,
                     overtime_employee_ids: list[str] | None = None, overtime_max_extra: int = 0):
     """Genera il planning con il motore e applica sopra le correzioni
@@ -758,15 +842,22 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
     # il motore genera la squadra normale e trainee.py li aggiunge sopra.
     trainees = [e for e in employees if trainee_mod.is_training(e, year, month)]
     trainee_ids = {e["id"] for e in trainees}
+    worker_ids = [e["id"] for e in employees if not e.get("is_titular") and e["id"] not in trainee_ids]
+    tail, tail_source, tail_manual = _build_prev_tail(db, year, month, worker_ids)
+    prev_dec = None
+    if month == 1:
+        prev_dec = _load_saved_days(db, year - 1, 12) or _synthesize_prev_december(db, year, tail_manual)
     engine = ShiftEngine(
         [e for e in employees if e["id"] not in trainee_ids], year, month,
         {k: v for k, v in constraints.items() if k[1] not in trainee_ids}, chef_present,
         overtime_ids=set(overtime_employee_ids or []),
         overtime_max_extra=overtime_max_extra,
         holiday_history=_load_holiday_history(db, before_year=year) if month == 12 else None,
-        prev_december=_load_saved_days(db, year - 1, 12) if month == 1 else None,
+        prev_december=prev_dec,
+        prev_tail=tail,
     )
     result = engine.generate()
+    result.tail_source = tail_source if tail else None
     if not result.ok:
         # detail strutturato: la UI usa "diagnosis" per spiegare la causa
         # più probabile invece del solo "Nessuna soluzione trovata" (vedi
@@ -813,6 +904,11 @@ def generate_planning(payload: schemas.GenerateIn):
             "ssiap_overlaps": result.ssiap_overlaps,
             # v25.25: nuovi agenti in affiancamento: turni e quanti con >= 3 colleghi.
             "trainees": getattr(result, "trainees", {}),
+            # v25.27: continuità col mese precedente: usata / scartata (non usciva) e da dove viene.
+            "tail_used": result.tail_used,
+            "tail_dropped": result.tail_dropped,
+            "tail_level": result.tail_level,
+            "tail_source": getattr(result, "tail_source", None),
         }
     finally:
         db.close()
@@ -1197,6 +1293,146 @@ def delete_holiday_history(entry_id: int):
         db.delete(row)
         db.commit()
         return {"deleted": entry_id}
+    finally:
+        db.close()
+
+
+# ---------------------------------------------------------------------
+# Continuità col mese precedente, saldo recuperi, storico feste (v25.27)
+# ---------------------------------------------------------------------
+
+@app.get("/api/continuity/{year}/{month}")
+def get_continuity(year: int, month: int):
+    """Cosa serve sapere prima di generare `year`/`month`: se il mese precedente è salvato o se
+    ci sono già i suoi ultimi giorni, e se mancano saldo recuperi e storico feste."""
+    if not 1 <= month <= 12:
+        raise HTTPException(400, "Mese non valido")
+    db = db_session()
+    try:
+        py, pm = _prev_month(year, month)
+        prev_saved = db.query(models.SavedPlanning).filter_by(year=py, month=pm).first() is not None
+        row = db.query(models.ContinuityTail).filter_by(year=py, month=pm).first()
+        nd = monthrange(py, pm)[1]
+        days = list(range(nd - TAIL_DAYS + 1, nd + 1))
+        recovery_missing = (
+            db.query(models.RecoveryOpening).count() == 0
+            and db.query(models.SavedPlanning).count() == 0
+            and db.query(models.RecoveryEarned).count() == 0
+        )
+        # anni dello storico feste che servono (solo dicembre e gennaio) e che non hanno nessuna riga
+        wanted = [year - 1, year - 2, year - 3] if month == 12 else ([year - 1] if month == 1 else [])
+        have = {h.year for h in db.query(models.HolidayHistory).all()}
+        return {
+            "prev_year": py, "prev_month": pm, "days": days,
+            "prev_saved": prev_saved,
+            "tail_saved": row is not None,
+            "tail": (row.data.get("shifts") if row else {}) or {},
+            "needs_tail": not prev_saved and row is None,
+            "recovery_missing": recovery_missing,
+            "history_years": [y for y in wanted if y not in have],
+        }
+    finally:
+        db.close()
+
+
+@app.put("/api/continuity/{year}/{month}")
+def set_continuity(year: int, month: int, payload: schemas.ContinuityIn):
+    """Salva gli ultimi giorni del mese PRECEDENTE a `year`/`month`."""
+    if not 1 <= month <= 12:
+        raise HTTPException(400, "Mese non valido")
+    db = db_session()
+    try:
+        py, pm = _prev_month(year, month)
+        ids = {e.id for e in db.query(models.Employee).all()}
+        nd = monthrange(py, pm)[1]
+        shifts = {}
+        for eid, vals in payload.shifts.items():
+            if eid not in ids:
+                raise HTTPException(400, f"Dipendente non trovato: {eid}")
+            if len(vals) != TAIL_DAYS:
+                raise HTTPException(400, f"Servono {TAIL_DAYS} giorni per {eid}")
+            clean = [v if v in SHIFT_KINDS else None for v in vals]
+            if any(v is not None for v in clean):
+                shifts[eid] = clean
+        data = {"days": list(range(nd - TAIL_DAYS + 1, nd + 1)), "shifts": shifts}
+        row = db.query(models.ContinuityTail).filter_by(year=py, month=pm).first()
+        if row:
+            row.data = data
+            row.saved_at = datetime.now(timezone.utc)
+        else:
+            db.add(models.ContinuityTail(year=py, month=pm, data=data))
+        db.commit()
+        return {"ok": True, "people": len(shifts)}
+    finally:
+        db.close()
+
+
+@app.delete("/api/continuity/{year}/{month}")
+def delete_continuity(year: int, month: int):
+    db = db_session()
+    try:
+        py, pm = _prev_month(year, month)
+        db.query(models.ContinuityTail).filter_by(year=py, month=pm).delete()
+        db.commit()
+        return {"ok": True}
+    finally:
+        db.close()
+
+
+@app.get("/api/recovery/opening")
+def get_recovery_opening():
+    db = db_session()
+    try:
+        return {r.employee_id: r.days for r in db.query(models.RecoveryOpening).all()}
+    finally:
+        db.close()
+
+
+@app.put("/api/recovery/opening")
+def set_recovery_opening(payload: schemas.RecoveryOpeningIn):
+    """Imposta il saldo iniziale dei recuperi (giorni già maturati prima del programma)."""
+    db = db_session()
+    try:
+        ids = {e.id for e in db.query(models.Employee).all()}
+        for eid, days in payload.values.items():
+            if eid not in ids:
+                raise HTTPException(400, f"Dipendente non trovato: {eid}")
+            if not 0 <= days <= 365:
+                raise HTTPException(400, "Giorni di recupero non validi")
+        for eid, days in payload.values.items():
+            row = db.query(models.RecoveryOpening).get(eid)
+            if row:
+                row.days = days
+            else:
+                db.add(models.RecoveryOpening(employee_id=eid, days=days))
+        db.commit()
+        return {"ok": True}
+    finally:
+        db.close()
+
+
+@app.put("/api/holidays/history/year/{year}")
+def set_holiday_year(year: int, payload: schemas.HolidayYearIn):
+    """Chi ha lavorato Natale e Capodanno in un anno (dicembre di `year`): sostituisce le righe
+    inserite a mano per quell'anno; quelle automatiche (da planning salvati) non si toccano."""
+    if not 2000 <= year <= 2100:
+        raise HTTPException(400, "Anno non valido")
+    db = db_session()
+    try:
+        ids = {e.id for e in db.query(models.Employee).all()}
+        wanted = {"natale": payload.natale, "capodanno": payload.capodanno}
+        for holiday, eids in wanted.items():
+            for eid in eids:
+                if eid not in ids:
+                    raise HTTPException(400, f"Dipendente non trovato: {eid}")
+        db.query(models.HolidayHistory).filter_by(year=year, source="manuale").delete()
+        db.flush()
+        for holiday, eids in wanted.items():
+            for eid in dict.fromkeys(eids):
+                if not db.query(models.HolidayHistory).filter_by(year=year, employee_id=eid, holiday=holiday).first():
+                    db.add(models.HolidayHistory(year=year, employee_id=eid, holiday=holiday, source="manuale"))
+        db.commit()
+        return {"ok": True}
     finally:
         db.close()
 

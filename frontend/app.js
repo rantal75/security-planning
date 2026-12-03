@@ -11,6 +11,23 @@ const I18N = {
     staff_form_title: "Aggiungi / modifica dipendente",
     lbl_lastname: "Cognome", lbl_firstname: "Nome",
     pref_limits_hint: "Limiti al mese: Pref. Notte 8–10 notti · Pref. Giorno 8–10 Giornate · senza preferenza 3–7 notti. Per tutti almeno 4 Giornate dal lunedì al venerdì. Con ferie o malattia nel mese le preferenze non valgono.",
+    btn_continuity: "Mese precedente", btn_recovery_opening: "Imposta saldo iniziale",
+    cont_title: "Mese precedente: {m}", cont_title_recovery: "Saldo iniziale dei giorni di recupero",
+    cont_intro_tail: "Il planning di {m} non è salvato nel programma. Inserisci gli ultimi 4 giorni (e, se vuoi, recuperi e storico feste): così il nuovo mese non crea doppioni di riposi né troppi giorni di lavoro tra i due mesi.",
+    cont_intro_saved: "Il mese precedente ({m}) è salvato: i suoi ultimi giorni vengono usati da soli.",
+    cont_tail_title: "Ultimi giorni del mese precedente",
+    cont_tail_hint: "Per ogni persona scegli cosa faceva: G = Giornata, N = Notte, R = Riposo, F = Ferie, M = Malattia. Lascia vuoto se non lo sai. Serve a non creare doppioni di riposi o troppi giorni di lavoro tra i due mesi.",
+    cont_recovery_title: "Giorni di recupero già maturati",
+    cont_recovery_hint: "Quanti giorni di recupero ha già maturato ciascuno prima di usare il programma. Si sommano a quelli dei planning salvati.",
+    cont_history_title: "Storico Natale e Capodanno",
+    cont_history_hint: "Chi ha lavorato Natale e Capodanno negli anni passati: il motore fa ruotare le feste su tutta la squadra. Tocca i nomi per selezionarli.",
+    cont_skip: "Salta", cont_save_generate: "Salva e genera", cont_save_only: "Salva", cont_all: "Tutti",
+    cont_row_warn: "Una Giornata subito dopo una Notte: controlla",
+    tail_used_note: "Continuità col mese precedente applicata ({src}).",
+    tail_src_saved: "dal planning salvato", tail_src_manual: "dagli ultimi giorni inseriti",
+    tail_partial_note: "Gli ultimi giorni del mese precedente sono stati rispettati solo in parte: il mese non usciva con tutte le regole.",
+    tail_dropped_note: "Gli ultimi giorni del mese precedente non sono stati rispettati perché il mese non usciva: controlla il passaggio tra i due mesi.",
+    tail_none_note: "Senza gli ultimi giorni del mese precedente il passaggio tra i due mesi non è controllato.",
     lbl_new_agent: "Nuovo agente (affiancato per un mese)", lbl_new_from: "Primo mese",
     new_agent_hint: "Nel suo primo mese il nuovo agente lavora in più rispetto alla squadra e viene messo su turni dove con lui ci sono almeno 3 persone (quindi almeno 2 colleghi). Dal mese dopo è un agente normale.",
     new_badge: "Nuovo agente dal {m}",
@@ -164,6 +181,23 @@ const I18N = {
     staff_form_title: "Ajouter / modifier un agent",
     lbl_lastname: "Nom", lbl_firstname: "Prénom",
     pref_limits_hint: "Limites par mois : Préf. Nuit 8–10 nuits · Préf. Jour 8–10 journées · sans préférence 3–7 nuits. Pour tous au moins 4 journées du lundi au vendredi. Avec congés ou maladie dans le mois, les préférences ne s'appliquent pas.",
+    btn_continuity: "Mois précédent", btn_recovery_opening: "Définir le solde initial",
+    cont_title: "Mois précédent : {m}", cont_title_recovery: "Solde initial des jours de récupération",
+    cont_intro_tail: "Le planning de {m} n'est pas enregistré dans le programme. Saisissez les 4 derniers jours (et, si vous voulez, récupérations et historique des fêtes) : ainsi le nouveau mois ne crée pas de doublons de repos ni trop de jours de travail entre les deux mois.",
+    cont_intro_saved: "Le mois précédent ({m}) est enregistré : ses derniers jours sont utilisés automatiquement.",
+    cont_tail_title: "Derniers jours du mois précédent",
+    cont_tail_hint: "Pour chaque personne choisissez ce qu'elle faisait : J = Journée, N = Nuit, R = Repos, C = Congés, M = Maladie. Laissez vide si vous ne savez pas. Cela évite les doublons de repos ou trop de jours de travail entre les deux mois.",
+    cont_recovery_title: "Jours de récupération déjà acquis",
+    cont_recovery_hint: "Combien de jours de récupération chacun a déjà acquis avant d'utiliser le programme. Ils s'ajoutent à ceux des plannings enregistrés.",
+    cont_history_title: "Historique Noël et Nouvel An",
+    cont_history_hint: "Qui a travaillé Noël et Nouvel An les années passées : le moteur fait tourner les fêtes sur toute l'équipe. Touchez les noms pour les sélectionner.",
+    cont_skip: "Passer", cont_save_generate: "Enregistrer et générer", cont_save_only: "Enregistrer", cont_all: "Tous",
+    cont_row_warn: "Une Journée juste après une Nuit : à vérifier",
+    tail_used_note: "Continuité avec le mois précédent appliquée ({src}).",
+    tail_src_saved: "depuis le planning enregistré", tail_src_manual: "depuis les derniers jours saisis",
+    tail_partial_note: "Les derniers jours du mois précédent n'ont été respectés qu'en partie : le mois ne sortait pas avec toutes les règles.",
+    tail_dropped_note: "Les derniers jours du mois précédent n'ont pas été respectés car le mois ne sortait pas : vérifiez le passage entre les deux mois.",
+    tail_none_note: "Sans les derniers jours du mois précédent, le passage entre les deux mois n'est pas contrôlé.",
     lbl_new_agent: "Nouvel agent (accompagné un mois)", lbl_new_from: "Premier mois",
     new_agent_hint: "Pendant son premier mois le nouvel agent s'ajoute à l'équipe et est placé sur des postes où, avec lui, il y a au moins 3 personnes (donc au moins 2 collègues). Dès le mois suivant c'est un agent normal.",
     new_badge: "Nouvel agent depuis {m}",
@@ -927,6 +961,182 @@ document.getElementById("p-year").addEventListener("change", () => { loadConstra
 // ---------------------------------------------------------------
 // Generazione planning
 // ---------------------------------------------------------------
+// ---------------------------------------------------------------
+// v25.27: mese precedente (ultimi giorni), saldo recuperi, storico feste.
+// Il motore riceve gli ultimi giorni del mese prima per non creare doppioni di
+// riposi o troppi giorni di lavoro a cavallo dei due mesi.
+// ---------------------------------------------------------------
+const CONT_KINDS = [["", ""], ["G", "giorno"], ["N", "notte"], ["R", "riposo"], ["F", "ferie"], ["M", "malattia"]];
+let CONT_INFO = null;
+
+function contSkipKey(year, month, section) { return `${section}:${year}-${month}`; }
+function contSkipped(key) {
+  try { return JSON.parse(localStorage.getItem("planning_cont_skip") || "[]").includes(key); } catch (e) { return false; }
+}
+function contRememberSkip(keys) {
+  try {
+    const cur = new Set(JSON.parse(localStorage.getItem("planning_cont_skip") || "[]"));
+    keys.forEach(k => cur.add(k));
+    localStorage.setItem("planning_cont_skip", JSON.stringify([...cur]));
+  } catch (e) { /* senza memoria del browser si richiede di nuovo: nessun danno */ }
+}
+
+function contWorkers(year, month) {
+  const cur = `${year}-${String(month).padStart(2, "0")}`;
+  return EMPLOYEES.filter(e => !e.is_titular && e.new_from !== cur);
+}
+
+function contSelect(value) {
+  return `<select class="cont-sel">${CONT_KINDS.map(([lab, v]) => `<option value="${v}"${v === value ? " selected" : ""}>${LANG === "FR" && lab === "G" ? "J" : LANG === "FR" && lab === "F" ? "C" : lab}</option>`).join("")}</select>`;
+}
+
+function contCheckRows() {
+  document.querySelectorAll("#cont-tail-table tr[data-id]").forEach(tr => {
+    const vals = [...tr.querySelectorAll("select")].map(s => s.value);
+    let bad = false;
+    for (let i = 0; i < vals.length - 1; i++) if (vals[i] === "notte" && vals[i + 1] === "giorno") bad = true;
+    tr.classList.toggle("cont-warn", bad);
+    tr.title = bad ? t("cont_row_warn") : "";
+  });
+}
+
+// sections: "tail" | "recovery" | "history". Ritorna "saved" | "skipped" | "cancel".
+function openContinuityModal(info, { year, month, sections, generating, years }) {
+  return new Promise(async (resolve) => {
+    const $ = id => document.getElementById(id);
+    const overlay = $("continuity-overlay");
+    const workers = contWorkers(year, month);
+    const prevLabel = monthLabel(info.prev_year, info.prev_month);
+    $("continuity-title").textContent = sections.length === 1 && sections[0] === "recovery"
+      ? t("cont_title_recovery") : t("cont_title").replace("{m}", prevLabel);
+    $("continuity-intro").textContent = sections.includes("tail")
+      ? t("cont_intro_tail").replace("{m}", prevLabel)
+      : (info.prev_saved ? t("cont_intro_saved").replace("{m}", prevLabel) : "");
+    ["tail", "recovery", "history"].forEach(s => $("cont-" + s).classList.toggle("hidden", !sections.includes(s)));
+
+    if (sections.includes("tail")) {
+      const days = info.days;
+      const head = `<tr><th></th>${days.map(d => `<th>${I18N[LANG].days_abbr[(new Date(info.prev_year, info.prev_month - 1, d).getDay() + 6) % 7]} ${d}</th>`).join("")}</tr>`;
+      const all = `<tr class="cont-all"><td>${t("cont_all")}</td>${days.map(() => `<td>${contSelect("")}</td>`).join("")}</tr>`;
+      const rows = workers.map(e => {
+        const saved = (info.tail && info.tail[e.id]) || [];
+        return `<tr data-id="${e.id}"><td>${e.last_name.toUpperCase()}</td>${days.map((d, i) => `<td>${contSelect(saved[i] || "")}</td>`).join("")}</tr>`;
+      }).join("");
+      $("cont-tail-table").innerHTML = head + all + rows;
+    }
+    if (sections.includes("recovery")) {
+      let opening = {};
+      try { opening = await api("/recovery/opening"); } catch (e) { /* si parte da zero */ }
+      $("cont-recovery-list").innerHTML = workers.map(e =>
+        `<label><span>${e.last_name.toUpperCase()}</span><input type="number" min="0" max="365" value="${opening[e.id] ?? 0}" data-id="${e.id}"></label>`).join("");
+    }
+    if (sections.includes("history")) {
+      let rows = [];
+      try { rows = await api("/holidays/history"); } catch (e) { /* si parte vuoti */ }
+      $("cont-history-list").innerHTML = (years || []).map(y => ["natale", "capodanno"].map(h =>
+        `<div class="cont-history-line"><span class="lbl">${t("holiday_" + h)} ${y}</span>${workers.map(e =>
+          `<button type="button" class="cont-chip${rows.some(r => r.year === y && r.holiday === h && r.employee_id === e.id) ? " on" : ""}" data-y="${y}" data-h="${h}" data-id="${e.id}">${e.last_name.toUpperCase()}</button>`).join("")}</div>`).join("")).join("");
+    }
+    contCheckRows();
+    $("cont-skip").classList.toggle("hidden", !generating);
+    $("cont-save").querySelector("span").textContent = t(generating ? "cont_save_generate" : "cont_save_only");
+    overlay.classList.remove("hidden");
+
+    const done = (answer) => {
+      overlay.classList.add("hidden");
+      $("cont-cancel").removeEventListener("click", onCancel);
+      $("cont-skip").removeEventListener("click", onSkip);
+      $("cont-save").removeEventListener("click", onSave);
+      $("cont-tail-table").removeEventListener("change", onChange);
+      overlay.removeEventListener("click", onChip);
+      document.removeEventListener("keydown", onKey);
+      resolve(answer);
+    };
+    const onCancel = () => done("cancel");
+    const onSkip = () => done("skipped");
+    const onKey = (ev) => { if (ev.key === "Escape") done("cancel"); };
+    const onChange = (ev) => {
+      const tr = ev.target.closest("tr");
+      if (tr && tr.classList.contains("cont-all") && ev.target.value) {
+        const col = [...tr.querySelectorAll("select")].indexOf(ev.target);
+        document.querySelectorAll("#cont-tail-table tr[data-id]").forEach(r => { r.querySelectorAll("select")[col].value = ev.target.value; });
+        ev.target.value = "";
+      }
+      contCheckRows();
+    };
+    const onChip = (ev) => { const chip = ev.target.closest(".cont-chip"); if (chip) chip.classList.toggle("on"); };
+    const onSave = async () => {
+      try {
+        if (sections.includes("tail")) {
+          const shifts = {};
+          document.querySelectorAll("#cont-tail-table tr[data-id]").forEach(tr => {
+            const vals = [...tr.querySelectorAll("select")].map(s => s.value || null);
+            if (vals.some(v => v)) shifts[tr.dataset.id] = vals;
+          });
+          await api(`/continuity/${year}/${month}`, { method: "PUT", body: JSON.stringify({ shifts }) });
+        }
+        if (sections.includes("recovery")) {
+          const values = {};
+          document.querySelectorAll("#cont-recovery-list input").forEach(i => { values[i.dataset.id] = Math.max(0, parseInt(i.value) || 0); });
+          await api("/recovery/opening", { method: "PUT", body: JSON.stringify({ values }) });
+        }
+        if (sections.includes("history")) {
+          for (const y of (years || [])) {
+            const pick = (h) => [...document.querySelectorAll(`.cont-chip.on[data-y="${y}"][data-h="${h}"]`)].map(c => c.dataset.id);
+            await api(`/holidays/history/year/${y}`, { method: "PUT", body: JSON.stringify({ natale: pick("natale"), capodanno: pick("capodanno") }) });
+          }
+        }
+        done("saved");
+      } catch (e) {
+        $("continuity-intro").textContent = t("err_generic").replace("{msg}", e.message);
+      }
+    };
+    $("cont-cancel").addEventListener("click", onCancel);
+    $("cont-skip").addEventListener("click", onSkip);
+    $("cont-save").addEventListener("click", onSave);
+    $("cont-tail-table").addEventListener("change", onChange);
+    overlay.addEventListener("click", onChip);
+    document.addEventListener("keydown", onKey);
+  });
+}
+
+// Prima di generare: se manca il mese precedente (o saldo recuperi / storico feste) lo chiede.
+// Ritorna "ok" | "saved" | "skipped" | "cancel".
+async function ensureContinuity(year, month) {
+  let info;
+  try { info = await api(`/continuity/${year}/${month}`); } catch (e) { CONT_INFO = null; return "ok"; }
+  CONT_INFO = info;
+  const sections = [];
+  if (info.needs_tail && !contSkipped(contSkipKey(year, month, "tail"))) sections.push("tail");
+  if (info.recovery_missing && !contSkipped("recovery:all")) sections.push("recovery");
+  if (info.history_years.length && !contSkipped(contSkipKey(year, month, "history"))) sections.push("history");
+  if (!sections.length) return "ok";
+  const res = await openContinuityModal(info, { year, month, sections, generating: true, years: info.history_years });
+  if (res === "skipped") contRememberSkip(sections.map(s => s === "recovery" ? "recovery:all" : contSkipKey(year, month, s)));
+  if (res === "saved") {
+    CONT_INFO = await api(`/continuity/${year}/${month}`).catch(() => info);
+    await loadRecoveryBalances(); await loadHolidayHistory();
+  }
+  return res;
+}
+
+document.getElementById("btn-continuity").addEventListener("click", async () => {
+  const { year, month } = currentPeriod();
+  const info = await api(`/continuity/${year}/${month}`);
+  const sections = info.prev_saved ? ["recovery"] : ["tail", "recovery"];
+  const years = month === 12 ? [year - 1, year - 2, year - 3] : month === 1 ? [year - 1] : [];
+  if (years.length) sections.push("history");
+  const res = await openContinuityModal(info, { year, month, sections, generating: false, years });
+  if (res === "saved") { await loadRecoveryBalances(); await loadHolidayHistory(); }
+});
+
+document.getElementById("btn-recovery-opening").addEventListener("click", async () => {
+  const { year, month } = currentPeriod();
+  const info = await api(`/continuity/${year}/${month}`);
+  const res = await openContinuityModal(info, { year, month, sections: ["recovery"], generating: false, years: [] });
+  if (res === "saved") await loadRecoveryBalances();
+});
+
 document.getElementById("btn-generate").addEventListener("click", async () => {
   // Una nuova generazione "pulita" parte sempre senza straordinario: la
   // selezione precedente (se c'era) riguardava un tentativo passato.
@@ -937,6 +1147,7 @@ document.getElementById("btn-generate").addEventListener("click", async () => {
 
 async function doGenerate() {
   const { year, month } = currentPeriod();
+  if (await ensureContinuity(year, month) === "cancel") return false;   // v25.27
   const chef_present = document.getElementById("p-chef-present").checked;
   const statusEl = document.getElementById("planning-status");
   statusEl.textContent = "…";
@@ -957,6 +1168,10 @@ async function doGenerate() {
     statusEl.textContent = otCount > 0 ? t("overtime_used_ok").replace("{n}", otCount) : t("generated_ok");
     if (LAST_RESULT.relaxed_block3) statusEl.textContent += " " + t("relaxed_note");
     if (LAST_RESULT.relaxed_night4) statusEl.textContent += " " + t("relaxed_night4_note");
+    if (LAST_RESULT.tail_dropped) statusEl.textContent += " " + t("tail_dropped_note");
+    else if (LAST_RESULT.tail_used && LAST_RESULT.tail_level > 0) statusEl.textContent += " " + t("tail_partial_note");
+    else if (LAST_RESULT.tail_used) statusEl.textContent += " " + t("tail_used_note").replace("{src}", t(LAST_RESULT.tail_source === "salvato" ? "tail_src_saved" : "tail_src_manual"));
+    else if (CONT_INFO && !CONT_INFO.prev_saved) statusEl.textContent += " " + t("tail_none_note");
     Object.entries(LAST_RESULT.trainees || {}).forEach(([id, tr]) => {
       statusEl.textContent += " " + t("trainee_note").replace("{name}", employeeName(id)).replace("{k}", tr.with_team).replace("{n}", tr.shifts);
     });

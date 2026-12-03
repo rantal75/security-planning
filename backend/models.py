@@ -280,3 +280,29 @@ class SavedPlanning(Base):
                 "overtime_days": self.overtime_days or {},
             })
         return base
+
+
+class ContinuityTail(Base):
+    """Ultimi giorni di un mese NON salvato nel programma (v25.27), inseriti a mano: servono a
+    generare il mese dopo senza doppioni di riposi o troppi giorni di lavoro a cavallo.
+    `year`/`month` = il mese PRECEDENTE a quello da generare. Quando quel mese viene
+    salvato davvero, si usa il salvato e questi dati non servono più."""
+    __tablename__ = "continuity_tails"
+    __table_args__ = (UniqueConstraint("year", "month", name="uq_continuity_month"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    year = Column(Integer, nullable=False)
+    month = Column(Integer, nullable=False)
+    # {"days": [28, 29, 30, 31], "shifts": {employee_id: [4 valori giorno/notte/riposo/ferie/malattia o null]}}
+    data = Column(JSON, nullable=False)
+    saved_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class RecoveryOpening(Base):
+    """Saldo iniziale dei giorni di recupero (v25.27): quanti ne erano già maturati prima di
+    usare il programma. Si somma a quelli maturati nei planning salvati."""
+    __tablename__ = "recovery_opening"
+
+    employee_id = Column(String, primary_key=True)
+    days = Column(Integer, nullable=False, default=0)
+
