@@ -2,8 +2,9 @@
 
 Il motore (engine.py) NON viene toccato e NON vede il nuovo agente: nel suo primo
 mese genera il planning della squadra normale. Qui il nuovo agente viene aggiunto
-"sopra", come soprannumerario (non conta nella copertura minima né nei massimi di
-presenza), scegliendogli i turni in cui ci sono già almeno MIN_COLLEAGUES colleghi.
+"sopra", come soprannumerario (non conta nella copertura minima), in turni dove con
+lui siano almeno MIN_TEAM persone (lui compreso), preferendo i turni in cui la
+presenza normale (4 di giorno, 3 di notte, lui compreso) non viene superata.
 Se in un turno i colleghi sono meno, ci va solo quando non si può fare diversamente.
 
 Per il resto segue le regole personali di tutti gli altri: nessuna Giornata dopo una
@@ -23,9 +24,12 @@ from ortools.sat.python import cp_model
 
 from .engine import JOLLY_NIGHTS, MIN_WEEKDAY_DAYS, NO_PREF_NIGHTS, NOMINAL_WORK_DAYS
 
-MIN_COLLEAGUES = 3          # colleghi già presenti nel turno, oltre a lui
-TEAM_FULL_SCORE = 1000      # turno con almeno MIN_COLLEAGUES colleghi
-TEAM_PARTIAL_SCORE = 100    # per ogni collega, se sono meno
+MIN_TEAM = 3                # persone nel turno, LUI COMPRESO ("tre con lui")
+MIN_COLLEAGUES = MIN_TEAM - 1
+NORMAL_MAX = {"giorno": 4, "notte": 3}   # presenza massima normale, lui compreso
+TEAM_FULL_SCORE = 1000      # >= MIN_COLLEAGUES colleghi e presenza normale rispettata
+TEAM_OVER_SCORE = 600       # >= MIN_COLLEAGUES colleghi ma con lui si supera il massimo
+TEAM_PARTIAL_SCORE = 100    # per ogni collega, se sono meno di MIN_COLLEAGUES
 
 
 def is_training(emp: dict, year: int, month: int) -> bool:
@@ -100,10 +104,13 @@ def _solve(nd, year, month, regs_g, regs_n, cons, target, jolly, level):
     else:
         m.Add(sum(work[d] for d in range(1, nd + 1)) == target)
 
-    def score(regs):
-        return TEAM_FULL_SCORE if regs >= MIN_COLLEAGUES else TEAM_PARTIAL_SCORE * regs
+    def score(regs, kind):
+        if regs < MIN_COLLEAGUES:
+            return TEAM_PARTIAL_SCORE * regs
+        return TEAM_FULL_SCORE if regs + 1 <= NORMAL_MAX[kind] else TEAM_OVER_SCORE
 
-    m.Maximize(sum(g[d] * score(regs_g[d]) + n[d] * score(regs_n[d]) for d in range(1, nd + 1)))
+    m.Maximize(sum(g[d] * score(regs_g[d], "giorno") + n[d] * score(regs_n[d], "notte")
+                   for d in range(1, nd + 1)))
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = 10
@@ -149,14 +156,13 @@ def apply_trainees(result, trainees: list[dict], constraints: dict, year: int, m
         for d, kind in plan.items():
             result.days[d][kind].append(eid)
         shifts = sum(1 for k in plan.values() if k in ("giorno", "notte"))
-        with_team = sum(
-            1 for d, k in plan.items()
-            if (k == "giorno" and regs_g[d] >= MIN_COLLEAGUES) or (k == "notte" and regs_n[d] >= MIN_COLLEAGUES)
-        )
+        regs = {"giorno": regs_g, "notte": regs_n}
+        with_team = sum(1 for d, k in plan.items() if k in regs and regs[k][d] >= MIN_COLLEAGUES)
+        over_max = sum(1 for d, k in plan.items() if k in regs and regs[k][d] + 1 > NORMAL_MAX[k])
         result.targets[eid] = target
         result.riposi_dovuti[eid] = rest_due
         result.night_targets[eid] = JOLLY_NIGHTS if abs_days else NO_PREF_NIGHTS
-        info[eid] = {"shifts": shifts, "with_team": with_team,
-                     "min_colleagues": MIN_COLLEAGUES, "relaxed": level}
+        info[eid] = {"shifts": shifts, "with_team": with_team, "over_max": over_max,
+                     "min_team": MIN_TEAM, "relaxed": level}
     result.trainees = info
     return info

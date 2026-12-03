@@ -334,8 +334,7 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   `trainee.apply_trainees()` (nuovo `backend/trainee.py`, CP-SAT piccolo,
   1 thread, `random_seed=1`: ripetibile) aggiunge il nuovo agente SOPRA come
   soprannumerario (non conta nelle coperture 2-4/2-3): massimizza i turni con
-  >= `MIN_COLLEAGUES`=3 colleghi già presenti (punteggio 1000, altrimenti
-  100 per collega) con le regole personali (giorno dopo notte, 2 riposi dopo
+  >= `MIN_COLLEAGUES` colleghi già presenti (vedi v25.26) con le regole personali (giorno dopo notte, 2 riposi dopo
   le notti, max 3 lavoro/riposo di fila, niente giorno isolato, quota Sacri
   15, >= 4 Giornate lun-ven, notti 3-7, ferie/malattia/riposo/giorno/notte
   suoi). Se non esce, allenta a gradini (livello 0-3, `relaxed`). Scrive anche
@@ -345,11 +344,23 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   planning, `syncNewAgentFields`), etichetta "Nuovo agente dal ..." nel
   badge (anche per i limitati), `isTrainee()` → nome sottolineato
   (`.trainee-name`) nelle celle, `trainee_note` dopo la generazione. Dal mese
-  dopo è un agente normale (passa dal motore). Interpretazione: "squadra di
-  almeno tre persone" = almeno 3 COLLEGHI nel turno, oltre a lui. Limite
-  noto: due nuovi agenti nello stesso mese ricevono gli stessi turni.
+  dopo è un agente normale (passa dal motore). Interpretazione INIZIALE
+  (corretta in v25.26): 3 colleghi oltre a lui. Limite noto: due nuovi agenti nello stesso mese ricevono gli stessi turni.
   Provato (copie): 14 mesi, 13-15/15 turni con >= 3 colleghi, assenze,
   salvataggio, Excel, mese successivo, migrazione.
+
+- **v25.26** — Nuovo agente: "tre con lui" (indicazione dell'utente).
+  `trainee.py`: `MIN_TEAM = 3` persone nel turno LUI COMPRESO,
+  `MIN_COLLEAGUES = MIN_TEAM - 1 = 2`. Punteggio per turno: 1000 se i
+  colleghi sono >= 2 e con lui non si supera la presenza normale
+  (`NORMAL_MAX`: 4 di giorno, 3 di notte), 600 se >= 2 ma si supera,
+  100 per collega se sono meno di 2. Dato che il motore garantisce sempre
+  almeno 2 persone per turno, la condizione "tre con lui" è sempre
+  soddisfatta: il criterio che conta in pratica è non superare i massimi.
+  `info[eid]` ora ha `with_team`, `over_max`, `min_team` (era
+  `min_colleagues`). Testi `trainee_note`/`new_agent_hint` aggiornati.
+  Provato (14 mesi, assenze): 15/15 turni in turni da >= 3 persone, oltre
+  la presenza normale solo 3 turni a febbraio. Motore non toccato.
 
 ## Repository Git
 
