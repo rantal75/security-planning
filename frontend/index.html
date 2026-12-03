@@ -6,7 +6,7 @@
 <title>Gestione Sicurezza — Planning Turni</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=25.27">
+<link rel="stylesheet" href="style.css?v=25.28">
 </head>
 <body>
 
@@ -137,7 +137,7 @@
         <span class="brand-title" data-i18n="app_title">Gestione Sicurezza</span>
         <span class="brand-sub" data-i18n="app_sub">Planning turni H24</span>
       </div>
-      <span class="version-tag" title="Versione applicazione">v25.27</span>
+      <span class="version-tag" title="Versione applicazione">v25.28</span>
     </div>
     <div class="topbar-right">
       <span id="current-user" class="current-user hidden"></span>
@@ -259,6 +259,7 @@
           </label>
           <button type="submit" class="btn primary" data-i18n="btn_add">Aggiungi</button>
         </form>
+        <div id="constraint-chef-hint" class="status-msg chef-hint hidden"></div>
         <div id="constraint-status" class="status-msg"></div>
         <div id="constraint-list" class="constraint-list"></div>
         <button id="btn-clear-constraints" class="btn danger small"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-warning"></use></svg><span data-i18n="btn_reset_constraints">Azzera vincoli del mese</span></button>
@@ -323,6 +324,12 @@
         </select>
         <button id="btn-print" class="btn ghost"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-printer"></use></svg><span data-i18n="btn_print">Stampa A4</span></button>
         <button id="btn-save-planning" class="btn ghost"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-save"></use></svg><span data-i18n="btn_save_planning">Salva planning</span></button>
+      </div>
+
+      <div id="chef-sub-row" class="chef-sub-row hidden">
+        <span class="lbl" data-i18n="chef_sub_label">Se il capo è assente lo sostituisce:</span>
+        <div id="chef-sub-chips" class="chef-sub-chips"></div>
+        <span class="hint" data-i18n="chef_sub_hint">Il motore sceglie tra i selezionati, di preferenza l'Aggiunto.</span>
       </div>
 
       <div id="planning-status" class="status-msg"></div>
@@ -438,7 +445,7 @@
 
 <!-- v25.8: finestra di conferma dentro la pagina (al posto di confirm()
      del browser, che alcuni browser bloccano o rispondono "no" da soli) -->
-<!-- v25.27: finestra "Mese precedente": ultimi giorni, saldo recuperi, storico feste -->
+<!-- v25.28: finestra "Mese precedente": ultimi giorni, saldo recuperi, storico feste -->
 <div id="continuity-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true">
   <div class="continuity-box">
     <h2 id="continuity-title"></h2>
@@ -476,6 +483,6 @@
   </div>
 </div>
 
-<script src="app.js?v=25.27"></script>
+<script src="app.js?v=25.28"></script>
 </body>
 </html>

@@ -11,6 +11,12 @@ const I18N = {
     staff_form_title: "Aggiungi / modifica dipendente",
     lbl_lastname: "Cognome", lbl_firstname: "Nome",
     pref_limits_hint: "Limiti al mese: Pref. Notte 8–10 notti · Pref. Giorno 8–10 Giornate · senza preferenza 3–7 notti. Per tutti almeno 4 Giornate dal lunedì al venerdì. Con ferie o malattia nel mese le preferenze non valgono.",
+    chef_sub_label: "Se il capo è assente lo sostituisce:", chef_sub_hint: "Il motore sceglie tra i selezionati, di preferenza l'Aggiunto.",
+    chef_nonwork_warn: "Attenzione: sabato, domenica e festivi il sostituto del capo non deve lavorare. Tra i giorni scelti: {days}.",
+    chef_nonwork_confirm: "{days}: sabato, domenica o festivo. In questi giorni il sostituto del capo non deve lavorare.\n\nVuoi inserire comunque la sostituzione?",
+    holiday_word: "festivo",
+    chef_sub_note: "Capo assente: lo sostituisce {list}.",
+    chef_uncovered_note: "Nessun sostituto disponibile del capo il giorno {days}: controlla.",
     btn_continuity: "Mese precedente", btn_recovery_opening: "Imposta saldo iniziale",
     cont_title: "Mese precedente: {m}", cont_title_recovery: "Saldo iniziale dei giorni di recupero",
     cont_intro_tail: "Il planning di {m} non è salvato nel programma. Inserisci gli ultimi 4 giorni (e, se vuoi, recuperi e storico feste): così il nuovo mese non crea doppioni di riposi né troppi giorni di lavoro tra i due mesi.",
@@ -181,6 +187,12 @@ const I18N = {
     staff_form_title: "Ajouter / modifier un agent",
     lbl_lastname: "Nom", lbl_firstname: "Prénom",
     pref_limits_hint: "Limites par mois : Préf. Nuit 8–10 nuits · Préf. Jour 8–10 journées · sans préférence 3–7 nuits. Pour tous au moins 4 journées du lundi au vendredi. Avec congés ou maladie dans le mois, les préférences ne s'appliquent pas.",
+    chef_sub_label: "Si le chef est absent il est remplacé par :", chef_sub_hint: "Le moteur choisit parmi les personnes sélectionnées, de préférence l'Adjoint.",
+    chef_nonwork_warn: "Attention : le samedi, le dimanche et les jours fériés le remplaçant du chef ne doit pas travailler. Parmi les jours choisis : {days}.",
+    chef_nonwork_confirm: "{days} : samedi, dimanche ou férié. Ces jours-là le remplaçant du chef ne doit pas travailler.\n\nVoulez-vous quand même saisir le remplacement ?",
+    holiday_word: "férié",
+    chef_sub_note: "Chef absent : remplacé par {list}.",
+    chef_uncovered_note: "Aucun remplaçant du chef disponible le jour {days} : à vérifier.",
     btn_continuity: "Mois précédent", btn_recovery_opening: "Définir le solde initial",
     cont_title: "Mois précédent : {m}", cont_title_recovery: "Solde initial des jours de récupération",
     cont_intro_tail: "Le planning de {m} n'est pas enregistré dans le programme. Saisissez les 4 derniers jours (et, si vous voulez, récupérations et historique des fêtes) : ainsi le nouveau mois ne crée pas de doublons de repos ni trop de jours de travail entre les deux mois.",
@@ -603,6 +615,69 @@ document.getElementById("employee-form").addEventListener("submit", async (ev) =
   await loadEmployees();
 });
 
+// ---------------------------------------------------------------
+// v25.28: sostituzione del capo
+// ---------------------------------------------------------------
+// Festivi fissi del motore (giorno-mese), come FIXED_HOLIDAYS in engine.py: in questi giorni,
+// come sabato e domenica, il capo non serve e il suo sostituto non deve lavorare.
+const FIXED_HOLIDAYS_JS = new Set(["1-1", "27-1", "1-5", "15-8", "1-11", "19-11", "8-12", "25-12"]);
+
+function nonWorkingDays(year, month, from, to) {
+  const out = [];
+  const last = new Date(year, month, 0).getDate();
+  for (let d = from; d <= Math.min(to, last); d++) {
+    const dow = new Date(year, month - 1, d).getDay();
+    const holiday = FIXED_HOLIDAYS_JS.has(`${d}-${month}`);
+    if (dow === 0 || dow === 6 || holiday) {
+      out.push(`${I18N[LANG].days_abbr[(dow + 6) % 7]} ${d}${holiday ? " (" + t("holiday_word") + ")" : ""}`);
+    }
+  }
+  return out;
+}
+
+// Avviso (non blocca): ricorda che nel weekend e nei festivi il sostituto del capo non deve lavorare.
+function updateChefHint() {
+  const hint = document.getElementById("constraint-chef-hint");
+  const days = [];
+  if (document.getElementById("c-type").value === "chef2") {
+    const { year, month } = currentPeriod();
+    const from = parseInt(document.getElementById("c-day-from").value), to = parseInt(document.getElementById("c-day-to").value);
+    if (from && to) days.push(...nonWorkingDays(year, month, from, to));
+  }
+  hint.textContent = days.length ? t("chef_nonwork_warn").replace("{days}", days.join(", ")) : "";
+  hint.classList.toggle("hidden", days.length === 0);
+}
+["c-type", "c-day-from", "c-day-to", "p-month", "p-year"].forEach(id => {
+  document.getElementById(id).addEventListener("change", updateChefHint);
+  document.getElementById(id).addEventListener("input", updateChefHint);
+});
+
+// Chi può sostituire il capo quando è assente (Aggiunto e capo squadra), selezionabile.
+function chefCandidates() { return EMPLOYEES.filter(e => !e.is_titular && (e.is_adjoint || e.is_equipe)); }
+
+function renderChefSubs() {
+  const row = document.getElementById("chef-sub-row");
+  const cands = chefCandidates();
+  row.classList.toggle("hidden", LIMITED || cands.length === 0 || !EMPLOYEES.some(e => e.is_titular));
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("planning_chef_subs")); } catch (e) { saved = null; }
+  document.getElementById("chef-sub-chips").innerHTML = cands.map(e => {
+    const on = Array.isArray(saved) ? saved.includes(e.id) : true;
+    return `<button type="button" class="cont-chip${on ? " on" : ""}" data-id="${e.id}">${e.last_name.toUpperCase()} · ${e.is_adjoint ? t("lbl_adjoint") : t("lbl_equipe")}</button>`;
+  }).join("");
+}
+document.getElementById("chef-sub-chips").addEventListener("click", (ev) => {
+  const chip = ev.target.closest(".cont-chip");
+  if (!chip) return;
+  chip.classList.toggle("on");
+  try { localStorage.setItem("planning_chef_subs", JSON.stringify(chefSubIds())); } catch (e) { /* solo comodità */ }
+});
+// undefined = il server usa il predefinito (Aggiunto e capo squadra); lista vuota = nessuna sostituzione automatica
+function chefSubIds() {
+  if (LIMITED || chefCandidates().length === 0) return undefined;
+  return [...document.querySelectorAll("#chef-sub-chips .cont-chip.on")].map(c => c.dataset.id);
+}
+
 function renderEmployeeSelects() {
   const opts = EMPLOYEES.map(e => `<option value="${e.id}">${e.last_name.toUpperCase()} ${e.first_name}</option>`).join("");
   ["c-employee", "corr-employee", "h-employee"].forEach(id => {
@@ -611,6 +686,7 @@ function renderEmployeeSelects() {
     sel.innerHTML = opts;
     if (current) sel.value = current;
   });
+  renderChefSubs();   // v25.28
 }
 
 // v25.18: ordine scelto dall'utente. EMPLOYEES arriva già in quell'ordine dal
@@ -751,6 +827,10 @@ document.getElementById("constraint-form").addEventListener("submit", async (ev)
   if (payload.day_to < payload.day_from) {
     showError(t("err_day_order"));
     return;
+  }
+  if (payload.type === "chef2") {   // v25.28: avviso, le regole non cambiano
+    const nonWork = nonWorkingDays(year, month, payload.day_from, payload.day_to);
+    if (nonWork.length && !await askConfirm(t("chef_nonwork_confirm").replace("{days}", nonWork.join(", ")))) return;
   }
   try {
     await api("/constraints", { method: "POST", body: JSON.stringify(payload) });
@@ -1161,6 +1241,7 @@ async function doGenerate() {
         year, month, chef_present,
         overtime_employee_ids: OVERTIME_SELECTION.ids,
         overtime_max_extra: OVERTIME_SELECTION.maxExtra,
+        chef_substitute_ids: chefSubIds(),
       }),
     });
     LAST_RESULT.chef_present = chef_present;  // serve al salvataggio (v25.20)
@@ -1168,6 +1249,11 @@ async function doGenerate() {
     statusEl.textContent = otCount > 0 ? t("overtime_used_ok").replace("{n}", otCount) : t("generated_ok");
     if (LAST_RESULT.relaxed_block3) statusEl.textContent += " " + t("relaxed_note");
     if (LAST_RESULT.relaxed_night4) statusEl.textContent += " " + t("relaxed_night4_note");
+    const subsByPerson = {};
+    Object.entries(LAST_RESULT.chef_subs || {}).forEach(([d, id]) => { (subsByPerson[id] ||= []).push(parseInt(d)); });
+    const subList = Object.entries(subsByPerson).map(([id, ds]) => `${employeeName(id)} (${ds.sort((a, b) => a - b).join(", ")})`);
+    if (subList.length) statusEl.textContent += " " + t("chef_sub_note").replace("{list}", subList.join(" · "));
+    if ((LAST_RESULT.chef_uncovered || []).length) statusEl.textContent += " " + t("chef_uncovered_note").replace("{days}", LAST_RESULT.chef_uncovered.join(", "));
     if (LAST_RESULT.tail_dropped) statusEl.textContent += " " + t("tail_dropped_note");
     else if (LAST_RESULT.tail_used && LAST_RESULT.tail_level > 0) statusEl.textContent += " " + t("tail_partial_note");
     else if (LAST_RESULT.tail_used) statusEl.textContent += " " + t("tail_used_note").replace("{src}", t(LAST_RESULT.tail_source === "salvato" ? "tail_src_saved" : "tail_src_manual"));

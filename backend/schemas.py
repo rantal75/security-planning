@@ -56,6 +56,9 @@ class GenerateIn(BaseModel):
     year: int
     month: int = Field(ge=1, le=12)
     chef_present: bool = True
+    # v25.28: chi può sostituire il capo titolare quando è assente. None = Aggiunto e capo squadra;
+    # lista vuota = nessuna sostituzione automatica.
+    chef_substitute_ids: Optional[list[str]] = None
     overtime_employee_ids: list[str] = Field(default_factory=list)
     overtime_max_extra: int = 0
 

@@ -394,6 +394,32 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   tail. Nota: con calendari casuali il motore scende ai gradini 1-2; con
   calendari realistici (97% livello 0) quasi mai.
 
+- **v25.28** — Sostituzione AUTOMATICA del capo (`engine.py`, additiva).
+  `chef_candidates` (ids; None/[] = nessuna): per ogni giorno feriale non
+  festivo (`FIXED_HOLIDAYS`) in cui il titolare ha un vincolo manuale e non
+  c'è una `chef2` manuale, variabili `chef_s[w, d] <= x_day[w, d]`, max 1 al
+  giorno, e copertura minima `sum(x_day) - sum(chef_s) >= 2` (il sostituto
+  non conta come agente di pattuglia, come per `chef2`); obiettivo: premio
+  `CHEF_SUB_REWARD`=500 per giorno coperto, +40 se Aggiunto
+  (`is_adjoint`), +20 per la stessa persona su giorni feriali consecutivi
+  (`chef_same`). Morbida: un giorno non coperto resta tale
+  (`EngineResult.chef_uncovered`); `chef_subs` {giorno: id}; `days[d]["chef"]`
+  riporta il sostituto. Senza giorni da coprire il modello è IDENTICO a
+  v25.27 (confronto del protobuf su 19 casi, anche con capo assente solo nel
+  weekend/festivo e con `chef2` manuale). `_generate_full(chef_substitute_ids)`:
+  None = tutti gli `is_adjoint`/`is_equipe` non titolari e non nuovi;
+  `GenerateIn.chef_substitute_ids`; l'API restituisce `chef_subs` e
+  `chef_uncovered`. FRONTEND: chip `#chef-sub-chips` (scelta in
+  `localStorage.planning_chef_subs`, nascosti ai limitati), nota
+  `chef_sub_note`; AVVISO (non cambia le regole): `updateChefHint()` e conferma
+  in `submit` quando una `chef2` manuale include sabato/domenica/festivi
+  (`FIXED_HOLIDAYS_JS`, da tenere uguale a `FIXED_HOLIDAYS`). Le `chef2`
+  manuali restano com'erano: forzano la Giornata su OGNI giorno indicato,
+  anche festivo/weekend, e 5 giorni di fila violano il limite di 3 (causa del
+  "Nessuna soluzione" di gennaio 2027). Provato: una settimana, due, mese
+  intero, solo Aggiunto (3 coperti + 2 scoperti segnalati), solo capo squadra,
+  gennaio 2027 con i dati veri (Bertrand 4, 5 o Zuppardo).
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su

@@ -135,6 +135,14 @@ NOMINAL_WORK_DAYS = 15         # ...su 15 giorni di lavoro; con assenze si riduc
 SSIAP2_OVERLAP_PENALTY = 200   # costo per ogni turno in cui due capo squadra coincidono
 SSIAP2_MAX_GROUP = 3
 
+# --- Sostituzione automatica del capo (v25.28) ---
+# Nei giorni feriali (non festivi) in cui il capo titolare è assente, uno tra i candidati (Aggiunto e
+# capo squadra) fa il capo: Giornata, non conta nella copertura minima, come la sostituzione manuale.
+# È un obiettivo (non obbligo): se non si riesce, il giorno resta senza sostituto e viene segnalato.
+CHEF_SUB_REWARD = 500          # per ogni giorno coperto
+CHEF_SUB_ADJOINT_BONUS = 40    # a parità, meglio l'Aggiunto
+CHEF_SUB_CONTINUITY = 20       # meglio la stessa persona per giorni consecutivi
+
 ASSIGNABLE_TYPES = {"giorno", "notte", "riposo", "ferie", "malattia", "chef2", "recupero"}
 
 # --- Festività di fine anno (vedi nota v25.4 in testa al file) ---
@@ -212,6 +220,10 @@ class EngineResult:
     # v25.27: quante regole a cavallo sono state applicate: 0 = tutte, 1 = solo quelle di sicurezza,
     # 2 = solo "mai Giornata dopo Notte", 3 = nessuna (dropped)
     tail_level: int = 0
+    # v25.28: sostituzione automatica del capo: {giorno: employee_id} scelti dal motore e
+    # giorni in cui il capo mancava e nessuno ha potuto sostituirlo.
+    chef_subs: dict = field(default_factory=dict)
+    chef_uncovered: list = field(default_factory=list)
 
 
 class ShiftEngine:
@@ -225,7 +237,8 @@ class ShiftEngine:
                  prev_december: Optional[dict] = None, holiday_rule: bool = True,
                  allow_two_block3: bool = False, prefs_rule: bool = True,
                  allow_night4: bool = False,
-                 prev_tail: Optional[dict[str, list[str]]] = None):
+                 prev_tail: Optional[dict[str, list[str]]] = None,
+                 chef_candidates: Optional[list[str]] = None):
         """
         employees: lista di dict dipendente (id, first_name, last_name,
             pref_night, pref_day, pref_33, is_titular, is_adjoint, is_equipe,
@@ -253,6 +266,8 @@ class ShiftEngine:
             attiva generate() da solo, solo se il mese è impossibile.
         prefs_rule: False toglie i limiti per preferenza e il minimo di Giornate
             feriali; usato solo dalla diagnosi (vedi _diagnose).
+        chef_candidates: id di chi può sostituire il capo titolare quando è assente (v25.28).
+            None o vuoto = nessuna sostituzione automatica (restano quelle manuali).
         prev_tail: {employee_id: [ultimi giorni del mese PRIMA, dal più vecchio al più
             recente]} con valori giorno/notte/riposo/ferie/malattia (v25.27). Serve a far
             continuare le regole (niente Giornata dopo Notte, 2 riposi dopo le notti, mai 4
@@ -276,6 +291,7 @@ class ShiftEngine:
         self.ssiap_skipped = False
         self.allow_night4 = allow_night4
         self.prev_tail = prev_tail
+        self.chef_candidates = chef_candidates
         self.tail_level = 0   # 0 = tutte le regole a cavallo; 1 = solo sicurezza; 2 = solo Giornata dopo Notte; 3 = nessuna
         self.holiday_history = holiday_history or {}
         self.prev_december = prev_december
@@ -365,6 +381,7 @@ class ShiftEngine:
             probe = ShiftEngine(self.employees, self.year, self.month, constraints, self.chef_present,
                                 overtime_ids=self.overtime_ids, overtime_max_extra=self.overtime_max_extra,
                                 holiday_history=self.holiday_history, prev_december=self.prev_december, prev_tail=self.prev_tail,
+                                chef_candidates=self.chef_candidates,
                                 holiday_rule=holiday_rule, prefs_rule=prefs_rule)
             return probe.generate(time_limit=time_limit, feasibility_only=True, diagnose=False).ok
 
@@ -491,6 +508,31 @@ class ShiftEngine:
             if t == "chef2" and eid in eid_to_widx:
                 chef2_widx_by_day[d] = eid_to_widx[eid]
 
+        # --- Sostituzione automatica del capo (v25.28) ---
+        # Giorni in cui serve: feriali non festivi, capo titolare con un vincolo (ferie, malattia, riposo...)
+        # e nessuna sostituzione manuale (quella resta com'è). Solo se ci sono questi giorni si
+        # aggiungono variabili: negli altri mesi il modello è identico a prima.
+        chef_s: dict[tuple[int, int], cp_model.IntVar] = {}
+        chef_needed: list[int] = []
+        cand_w: list[int] = []
+        if self.titular and self.chef_candidates:
+            cids = set(self.chef_candidates)
+            cand_w = [w for w in range(W) if self.workers[w]["id"] in cids]
+            manual_chef_days = {dd for (dd, _e), tt in self.manual_constraints.items() if tt == "chef2"}
+            for d in range(1, nd + 1):
+                if date(self.year, self.month, d).weekday() >= 5 or (d, self.month) in FIXED_HOLIDAYS:
+                    continue
+                if self.manual_constraints.get((d, self.titular["id"])) is None or d in manual_chef_days:
+                    continue
+                chef_needed.append(d)
+        if cand_w:
+            for d in chef_needed:
+                for w in cand_w:
+                    chef_s[w, d] = model.NewBoolVar(f"chefsub_{w}_{d}")
+                    model.Add(chef_s[w, d] <= x_day[w, d])
+                model.Add(sum(chef_s[w, d] for w in cand_w) <= 1)
+        chef_needed_set = set(chef_needed) if cand_w else set()
+
         # --- Copertura giornaliera (Sez. 3: allargamento in caso di esubero/carenza) ---
         max_g, max_n = (5, 4) if self.is_overflow else (4, 3)
         if self.allow_night4:
@@ -498,7 +540,11 @@ class ShiftEngine:
         for d in range(1, nd + 1):
             chef_w = chef2_widx_by_day.get(d)
             day_workers = [w for w in range(W) if w != chef_w] if chef_w is not None else list(range(W))
-            model.Add(sum(x_day[w, d] for w in day_workers) >= 2)
+            if d in chef_needed_set:
+                # chi fa il capo quel giorno non conta tra gli agenti "di pattuglia"
+                model.Add(sum(x_day[w, d] for w in day_workers) - sum(chef_s[w, d] for w in cand_w) >= 2)
+            else:
+                model.Add(sum(x_day[w, d] for w in day_workers) >= 2)
             model.Add(sum(x_day[w, d] for w in range(W)) <= max_g)
             model.Add(sum(x_night[w, d] for w in range(W)) >= 2)
             model.Add(sum(x_night[w, d] for w in range(W)) <= max_n)
@@ -738,6 +784,20 @@ class ShiftEngine:
                         model.Add(ov >= xs[i, d] + xs[j, d] - 1)
                         objective_terms.append(ov * -SSIAP2_OVERLAP_PENALTY)
 
+        # --- Sostituzione automatica del capo: premi (v25.28) ---
+        for d in chef_needed_set:
+            for w in cand_w:
+                bonus = CHEF_SUB_ADJOINT_BONUS if self.workers[w].get("is_adjoint") else 0
+                objective_terms.append(chef_s[w, d] * (CHEF_SUB_REWARD + bonus))
+        needed_sorted = sorted(chef_needed_set)
+        for d1, d2 in zip(needed_sorted, needed_sorted[1:]):
+            if d2 - d1 <= 3:   # giorni feriali consecutivi (anche venerdì-lunedì)
+                for w in cand_w:
+                    same = model.NewBoolVar(f"chefsame_{w}_{d1}")
+                    model.Add(same <= chef_s[w, d1])
+                    model.Add(same <= chef_s[w, d2])
+                    objective_terms.append(same * CHEF_SUB_CONTINUITY)
+
         # --- Festività di fine anno (v25.4, vedi nota in testa al file) ---
         if self.holiday_rule and self.month == 12 and nd >= CAPODANNO_DAY:
             for w in range(W):
@@ -835,6 +895,7 @@ class ShiftEngine:
             d: {"giorno": [], "notte": [], "riposo": [], "ferie": [], "malattia": [], "chef": None}
             for d in range(1, nd + 1)
         }
+        chef_auto = {d: self.workers[w]["id"] for (w, d), v in chef_s.items() if solver.Value(v)}
 
         for d in range(1, nd + 1):
             for w in range(W):
@@ -858,6 +919,8 @@ class ShiftEngine:
                 )
                 if substitute_id:
                     days_out[d]["chef"] = substitute_id
+                elif d in chef_auto:
+                    days_out[d]["chef"] = chef_auto[d]
                 elif self.chef_present and self.titular:
                     if self.manual_constraints.get((d, self.titular["id"])) is None:
                         days_out[d]["chef"] = self.titular["id"]
@@ -885,6 +948,8 @@ class ShiftEngine:
             tail_used=bool(self.prev_tail) and self.tail_level < 3,
             tail_dropped=bool(self.prev_tail) and self.tail_level >= 3,
             tail_level=self.tail_level if self.prev_tail else 0,
+            chef_subs=dict(chef_auto),
+            chef_uncovered=sorted(d for d in chef_needed_set if d not in chef_auto),
             ssiap_active=self.ssiap_active,
             ssiap_skipped=self.ssiap_skipped,
             ssiap_overlaps=self._count_ssiap_overlaps(days_out) if self.ssiap_active else 0,

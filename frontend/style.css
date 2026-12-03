@@ -252,6 +252,14 @@ input:focus, select:focus, button:focus-visible {
 .emp-badge .del { display: flex; color: var(--alert); padding-left: 4px; cursor: pointer; }
 .emp-badge .del .icon { width: 12px; height: 12px; }
 
+/* ---------- Sostituzione del capo (v25.28) ---------- */
+.chef-sub-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.chef-sub-row.hidden, .chef-hint.hidden { display: none; }
+.chef-sub-row .lbl { color: var(--text-dim); font-size: 12.5px; }
+.chef-sub-row .hint { color: var(--text-faint); font-size: 12px; }
+.chef-sub-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chef-hint { color: var(--amber); font-weight: 600; }
+
 /* ---------- Mese precedente (v25.27) ---------- */
 #continuity-overlay .hidden { display: none; }
 #continuity-overlay { z-index: 101; align-items: flex-start; overflow-y: auto; }

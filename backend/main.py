@@ -826,7 +826,8 @@ def _synthesize_prev_december(db: Session, year: int, manual: dict | None) -> di
 
 
 def _generate_full(db: Session, year: int, month: int, chef_present: bool,
-                    overtime_employee_ids: list[str] | None = None, overtime_max_extra: int = 0):
+                    overtime_employee_ids: list[str] | None = None, overtime_max_extra: int = 0,
+                    chef_substitute_ids: list[str] | None = None):
     """Genera il planning con il motore e applica sopra le correzioni
     manuali già salvate per quel mese. Punto unico usato da /generate,
     /export e /save, così il risultato è sempre identico ovunque venga
@@ -844,6 +845,12 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
     trainee_ids = {e["id"] for e in trainees}
     worker_ids = [e["id"] for e in employees if not e.get("is_titular") and e["id"] not in trainee_ids]
     tail, tail_source, tail_manual = _build_prev_tail(db, year, month, worker_ids)
+    # v25.28: chi può sostituire il capo titolare assente (default: Aggiunto e capo squadra)
+    if chef_substitute_ids is None:
+        chef_cands = [e["id"] for e in employees if (e.get("is_adjoint") or e.get("is_equipe"))
+                      and not e.get("is_titular") and e["id"] not in trainee_ids]
+    else:
+        chef_cands = [i for i in chef_substitute_ids if i in worker_ids]
     prev_dec = None
     if month == 1:
         prev_dec = _load_saved_days(db, year - 1, 12) or _synthesize_prev_december(db, year, tail_manual)
@@ -855,6 +862,7 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
         holiday_history=_load_holiday_history(db, before_year=year) if month == 12 else None,
         prev_december=prev_dec,
         prev_tail=tail,
+        chef_candidates=chef_cands,
     )
     result = engine.generate()
     result.tail_source = tail_source if tail else None
@@ -880,6 +888,7 @@ def generate_planning(payload: schemas.GenerateIn):
             db, payload.year, payload.month, payload.chef_present,
             overtime_employee_ids=payload.overtime_employee_ids,
             overtime_max_extra=payload.overtime_max_extra,
+            chef_substitute_ids=payload.chef_substitute_ids,
         )
         return {
             "year": payload.year,
@@ -905,6 +914,9 @@ def generate_planning(payload: schemas.GenerateIn):
             # v25.25: nuovi agenti in affiancamento: turni e quanti con >= 3 colleghi.
             "trainees": getattr(result, "trainees", {}),
             # v25.27: continuità col mese precedente: usata / scartata (non usciva) e da dove viene.
+            # v25.28: sostituzione automatica del capo: chi e in quali giorni, e giorni rimasti scoperti.
+            "chef_subs": result.chef_subs,
+            "chef_uncovered": result.chef_uncovered,
             "tail_used": result.tail_used,
             "tail_dropped": result.tail_dropped,
             "tail_level": result.tail_level,
