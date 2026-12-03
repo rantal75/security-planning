@@ -533,6 +533,32 @@ class ShiftEngine:
                 model.Add(sum(chef_s[w, d] for w in cand_w) <= 1)
         chef_needed_set = set(chef_needed) if cand_w else set()
 
+        # --- Dopo aver fatto il capo, 2 giorni di riposo (v25.29) ---
+        # Chi sostituisce il capo ha diritto a 2 giorni di riposo al rientro: non torna subito nei
+        # turni di rotazione. Vale per le sostituzioni manuali (chef2) e per quelle automatiche.
+        # Senza sostituzioni nel mese non si aggiunge nulla (modello identico).
+        chef_lit: dict[int, dict[int, object]] = {}      # w -> {giorno: True (manuale) | variabile (automatica)}
+        for (d, eid), t in self.manual_constraints.items():
+            if t == "chef2" and eid in eid_to_widx:
+                chef_lit.setdefault(eid_to_widx[eid], {})[d] = True
+        for (w, d), var in chef_s.items():
+            chef_lit.setdefault(w, {}).setdefault(d, var)
+        for w, lits in chef_lit.items():
+            for d, lit in lits.items():
+                nxt = lits.get(d + 1)
+                if nxt is True:
+                    continue                              # il blocco da capo continua
+                cond = []
+                if lit is not True:
+                    cond.append(lit)
+                if nxt is not None:
+                    cond.append(nxt.Not())
+                for k in (1, 2):
+                    if d + k <= nd:
+                        c = model.Add(work[w, d + k] == 0)
+                        if cond:
+                            c.OnlyEnforceIf(cond)
+
         # --- Copertura giornaliera (Sez. 3: allargamento in caso di esubero/carenza) ---
         max_g, max_n = (5, 4) if self.is_overflow else (4, 3)
         if self.allow_night4:

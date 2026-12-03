@@ -124,7 +124,8 @@ def build_excel(year: int, month: int, days_out: dict, employees: list[dict], la
 
         worksheet.write(row, 0, abbr[dt.weekday()], cell_fmt)
         worksheet.write(row, 1, d, cell_fmt)
-        write_names_cell(row, 2, res_d["giorno"], overtime_today)
+        # v25.29: chi fa il capo quel giorno compare solo nella colonna Capo, non tra le Giornate
+        write_names_cell(row, 2, [e for e in res_d["giorno"] if e != res_d.get("chef")], overtime_today)
         write_names_cell(row, 3, res_d["notte"], overtime_today)
         worksheet.write(row, 4, ",".join(short_name(employees_by_id, e) for e in sorted(res_d["riposo"], key=pos)), cell_fmt)
         worksheet.write(row, 5, chef_name, cell_fmt)

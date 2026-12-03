@@ -6,7 +6,7 @@
 <title>Gestione Sicurezza — Planning Turni</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=25.28">
+<link rel="stylesheet" href="style.css?v=25.29">
 </head>
 <body>
 
@@ -137,7 +137,7 @@
         <span class="brand-title" data-i18n="app_title">Gestione Sicurezza</span>
         <span class="brand-sub" data-i18n="app_sub">Planning turni H24</span>
       </div>
-      <span class="version-tag" title="Versione applicazione">v25.28</span>
+      <span class="version-tag" title="Versione applicazione">v25.29</span>
     </div>
     <div class="topbar-right">
       <span id="current-user" class="current-user hidden"></span>
@@ -308,10 +308,6 @@
           <span data-i18n="lbl_year">Anno</span>
           <select id="p-year"></select>
         </label>
-        <label class="chip">
-          <input type="checkbox" id="p-chef-present" checked>
-          <span data-i18n="lbl_chef_present">Capo titolare presente</span>
-        </label>
         <button id="btn-generate" class="btn primary" data-i18n="btn_generate">Genera planning</button>
         <button id="btn-continuity" class="btn ghost" type="button"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-arrow-left"></use></svg><span data-i18n="btn_continuity">Mese precedente</span></button>
         <select id="p-highlight">
@@ -445,7 +441,7 @@
 
 <!-- v25.8: finestra di conferma dentro la pagina (al posto di confirm()
      del browser, che alcuni browser bloccano o rispondono "no" da soli) -->
-<!-- v25.28: finestra "Mese precedente": ultimi giorni, saldo recuperi, storico feste -->
+<!-- v25.29: finestra "Mese precedente": ultimi giorni, saldo recuperi, storico feste -->
 <div id="continuity-overlay" class="confirm-overlay hidden" role="dialog" aria-modal="true">
   <div class="continuity-box">
     <h2 id="continuity-title"></h2>
@@ -483,6 +479,6 @@
   </div>
 </div>
 
-<script src="app.js?v=25.28"></script>
+<script src="app.js?v=25.29"></script>
 </body>
 </html>

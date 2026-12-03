@@ -58,7 +58,7 @@ const I18N = {
     recovery_pending_title: "Giorni di recupero ancora da scontare",
     recovery_pending_empty: "Nessuno ha giorni di recupero pendenti al momento.",
     insufficient_recovery_balance: "Il dipendente non ha abbastanza giorni di recupero maturati per questo intervallo.",
-    lbl_month: "Mese", lbl_year: "Anno", lbl_chef_present: "Capo titolare presente",
+    lbl_month: "Mese", lbl_year: "Anno", 
     btn_generate: "Genera planning", opt_none: "— Evidenzia nessuno —",
     btn_export: "Esporta Excel", btn_print: "Stampa A4",
     opt_landscape: "Stampa: Orizzontale", opt_portrait: "Stampa: Verticale",
@@ -68,7 +68,7 @@ const I18N = {
     col_day: "Giorno", col_date: "Data", col_giorno: "Giornata (07-19)", col_notte: "Notte (19-07)",
     col_riposo: "Riposo", col_chef: "Capo", col_ferie: "Ferie", col_malattia: "Malattia",
     lbl_work_short: "g lav.", lbl_rest_short: "g riposo",
-    lbl_wd: "G lun-ven", wd_hint: "Giornate (turni di giorno) dal lunedì al venerdì nel mese. Regola: almeno 4 per ciascuno; con ferie o malattia nel mese il minimo scende in proporzione. Arancione = sotto il minimo.",
+    lbl_chef_days: "Capo", lbl_wd: "G lun-ven", wd_hint: "Giornate (turni di giorno) dal lunedì al venerdì nel mese. Regola: almeno 4 per ciascuno; con ferie o malattia nel mese il minimo scende in proporzione. Arancione = sotto il minimo.",
     lbl_wk: "WE", lbl_wk_worked: "lav.", lbl_wk_free: "liberi", lbl_nights: "notti",
     wk_hint: "Weekend completi del mese. Lavorato = Giornata o Notte di sabato o domenica; libero = riposo sabato e domenica. Arancione = meno di 2 weekend liberi (meno di 3 per chi ha la preferenza 3 weekend).",
     none_sol: "Nessuna soluzione trovata: i vincoli attuali sono in conflitto tra loro per questo mese.",
@@ -234,7 +234,7 @@ const I18N = {
     recovery_pending_title: "Jours de récupération encore à prendre",
     recovery_pending_empty: "Personne n'a de jours de récupération en attente pour le moment.",
     insufficient_recovery_balance: "L'agent n'a pas assez de jours de récupération acquis pour cette période.",
-    lbl_month: "Mois", lbl_year: "Année", lbl_chef_present: "Chef titulaire présent",
+    lbl_month: "Mois", lbl_year: "Année", 
     btn_generate: "Générer le planning", opt_none: "— Ne rien surligner —",
     btn_export: "Exporter Excel", btn_print: "Imprimer A4",
     opt_landscape: "Impression : Paysage", opt_portrait: "Impression : Portrait",
@@ -244,7 +244,7 @@ const I18N = {
     col_day: "Jour", col_date: "Date", col_giorno: "Journée (07-19)", col_notte: "Nuit (19-07)",
     col_riposo: "Repos", col_chef: "Chef", col_ferie: "Congés", col_malattia: "Maladie",
     lbl_work_short: "j trav.", lbl_rest_short: "j repos",
-    lbl_wd: "J lun-ven", wd_hint: "Journées (postes de jour) du lundi au vendredi dans le mois. Règle : au moins 4 pour chacun ; avec congés ou maladie dans le mois le minimum baisse proportionnellement. Orange = sous le minimum.",
+    lbl_chef_days: "Chef", lbl_wd: "J lun-ven", wd_hint: "Journées (postes de jour) du lundi au vendredi dans le mois. Règle : au moins 4 pour chacun ; avec congés ou maladie dans le mois le minimum baisse proportionnellement. Orange = sous le minimum.",
     lbl_wk: "WE", lbl_wk_worked: "trav.", lbl_wk_free: "libres", lbl_nights: "nuits",
     wk_hint: "Week-ends complets du mois. Travaillé = Jour ou Nuit le samedi ou le dimanche ; libre = repos samedi et dimanche. Orange = moins de 2 week-ends libres (moins de 3 pour qui a la préférence 3 week-ends).",
     none_sol: "Aucune solution trouvée : les contraintes actuelles sont en conflit pour ce mois.",
@@ -1228,7 +1228,7 @@ document.getElementById("btn-generate").addEventListener("click", async () => {
 async function doGenerate() {
   const { year, month } = currentPeriod();
   if (await ensureContinuity(year, month) === "cancel") return false;   // v25.27
-  const chef_present = document.getElementById("p-chef-present").checked;
+  const chef_present = true;   // v25.29: il capo c'è sempre, tranne ferie/malattia (allora lo sostituisce qualcuno)
   const statusEl = document.getElementById("planning-status");
   statusEl.textContent = "…";
   statusEl.className = "status-msg";
@@ -1401,7 +1401,7 @@ function renderPlanningTable() {
 
     html += `<tr class="${isWeekend ? "weekend" : ""}">
       <td>${daysAbbr[weekday]}</td><td>${d}</td>
-      <td class="col-giorno">${fmt(rd.giorno)}${holes("giorno")}</td>
+      <td class="col-giorno">${fmt((rd.giorno || []).filter(id => id !== rd.chef))}${holes("giorno")}</td>
       <td class="col-notte">${fmt(rd.notte)}${holes("notte")}</td>
       <td class="col-riposo">${fmt(rd.riposo)}</td>
       <td class="col-chef">${chefName}</td>
@@ -1445,6 +1445,10 @@ function renderCounts() {
     LAST_RESULT.days[d].riposo.forEach(id => { counts[id] && counts[id].rest++; });
   }
   const weekends = weekendCounts();
+  // v25.29: giorni passati a fare il capo (il sostituto compare solo nella colonna Capo)
+  const chefDays = {};
+  EMPLOYEES.filter(e => !e.is_titular).forEach(e => chefDays[e.id] = 0);
+  for (let d = 1; d <= LAST_RESULT.num_days; d++) { const c = LAST_RESULT.days[d].chef; if (c in chefDays) chefDays[c]++; }
   // v25.23: Giornate dal lunedì al venerdì (regola: almeno 4 per ciascuno)
   const weekdayDays = {};
   EMPLOYEES.forEach(e => weekdayDays[e.id] = 0);
@@ -1486,7 +1490,7 @@ function renderCounts() {
     const wdMin = Math.min(wk.absent ? Math.floor(4 * target / 15) : 4, target);
     const wd = weekdayDays[e.id] || 0;
     const wdFigures = `<span class="wk${wd < wdMin ? " wk-warn" : ""}" title="${t("wd_hint")}">${t("lbl_wd")} ${wd} (min ${wdMin})</span>`;
-    row.innerHTML = `<span class="label">${icon(ok ? "check-circle" : "warning")}${e.last_name.toUpperCase()}</span><span class="figures">${c.work}/${target}${otBadge}${t("lbl_work_short")} (${c.night} ${t("lbl_nights")}) — ${c.rest}/${restDue}${t("lbl_rest_short")}${wkFigures}${wdFigures}</span>`;
+    row.innerHTML = `<span class="label">${icon(ok ? "check-circle" : "warning")}${e.last_name.toUpperCase()}</span><span class="figures">${c.work}/${target}${otBadge}${t("lbl_work_short")} (${c.night} ${t("lbl_nights")}) — ${c.rest}/${restDue}${t("lbl_rest_short")}${wkFigures}${wdFigures}${chefDays[e.id] ? `<span class="wk">${t("lbl_chef_days")} ${chefDays[e.id]}</span>` : ""}</span>`;
     el.appendChild(row);
   });
 }
@@ -1551,7 +1555,7 @@ document.getElementById("btn-save-planning").addEventListener("click", async () 
   // v25.20: si salva il planning mostrato (mese e "capo presente" compresi), non
   // quello del menu mese/anno, che potrebbe essere stato cambiato dopo.
   const { year, month } = LAST_RESULT;
-  const chef_present = LAST_RESULT.chef_present ?? document.getElementById("p-chef-present").checked;
+  const chef_present = LAST_RESULT.chef_present ?? true;
   const saveStatus = document.getElementById("save-status");
   saveStatus.textContent = "…";
   saveStatus.className = "status-msg";

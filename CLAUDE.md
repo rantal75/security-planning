@@ -420,6 +420,25 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   intero, solo Aggiunto (3 coperti + 2 scoperti segnalati), solo capo squadra,
   gennaio 2027 con i dati veri (Bertrand 4, 5 o Zuppardo).
 
+- **v25.29** — Chi fa il capo. (1) VISUALIZZAZIONE: il sostituto (manuale o
+  automatico) resta nella lista `giorno` dei dati (così quote, riepiloghi,
+  regole e salvataggio non cambiano) ma NON si mostra nella colonna Giorno:
+  `fmt((rd.giorno).filter(id => id !== rd.chef))` in `app.js` e filtro in
+  `excel_export.build_excel`; riepilogo con "Capo N" (`chefDays`,
+  `lbl_chef_days`). (2) MOTORE (additivo, prima della copertura giornaliera):
+  dopo l'ultimo giorno di un blocco da capo, `work[w, d+1] == 0` e
+  `work[w, d+2] == 0`, per `chef2` manuali (costante) e automatiche
+  (`OnlyEnforceIf([chef_s[w,d], not chef_s[w,d+1]])`), tramite `chef_lit`.
+  Senza sostituzioni modello identico a v25.28 (18 casi). Regressione nota:
+  `chef2` manuale sulla STESSA persona venerdì e lunedì diventa impossibile
+  (dopo il venerdì riposa sab-dom; il lunedì isolato viola "niente giorno di
+  lavoro isolato"); con persone diverse o in automatico esce.
+  (3) Tolta la casella `#p-chef-present`: `chef_present` è sempre true
+  (parametro API/DB invariato). Prima serviva solo a mostrare il nome del
+  titolare nella colonna Capo. Provato: 15+ generazioni con sostituzioni
+  automatiche e manuali, zero violazioni dei 2 giorni di riposo; gennaio
+  2027 con i dati veri (Bertrand capo 4-5, poi 6-8 a riposo).
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su
