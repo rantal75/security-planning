@@ -283,7 +283,7 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   a marzo (≤ 93) no. Le preferenze 3 weekend e 3-3 non cambiano. Aggiunto
   testo `pref_limits_hint` nelle Opzioni avanzate. Aggiunto/Equipe/Temporaneo
   e il peso gerarchico NON influenzano il calcolo (solo etichette / ordine
-  interno). Non ancora installato sul server alla stesura di questa nota.
+  interno).
 
 - **v25.22** — Secondo ripiego di febbraio: fino a 4 persone di NOTTE.
   `allow_night4` (non passarlo a mano) lo attiva `ShiftEngine.generate`
@@ -438,6 +438,29 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   titolare nella colonna Capo. Provato: 15+ generazioni con sostituzioni
   automatiche e manuali, zero violazioni dei 2 giorni di riposo; gennaio
   2027 con i dati veri (Bertrand capo 4-5, poi 6-8 a riposo).
+
+- **v25.30** — (1) MOTORE (additivo): i jolly (ferie/malattia nel mese,
+  `is_jolly`) ora hanno anche loro "niente riposo isolato" (saltato accanto a
+  un'assenza, come per tutti) e "niente lavoro isolato", comprese le regole a
+  cavallo col mese prima a `tail_level` 0; NON il blocco da 3. Blocco separato
+  prima di `if not self.is_jolly[eid]`, attivo con `self.jolly_rhythm`
+  (default True). Gradino in `generate()`: se INFEASIBLE dopo i ripieghi di
+  febbraio, `jolly_rhythm = False` (comportamento v25.29) PRIMA di
+  `tail_level += 1`; a ogni gradino di tail si riparte con `jolly_rhythm =
+  True`. `EngineResult.jolly_relaxed`, API `jolly_relaxed`, nota
+  `jolly_relaxed_note`. (2) SERVER: `_generate_full` passa al motore le
+  correzioni salvate (`PlanningOverride`, giorno/notte/riposo) come vincoli
+  manuali dello stesso tipo, solo per i lavoratori (no titolare, no nuovi
+  agenti) e non sopra ferie/malattia/chef2/recupero dello stesso giorno;
+  `_apply_overrides` resta dopo (no-op se già rispettate). Correzione
+  incompatibile → 409 con diagnosi (`diag_giorno`/`diag_notte`). API
+  `overrides_count`, nota `overrides_note`. Causa: le correzioni sovrapposte
+  dopo il calcolo davano Giornata dopo Notte (gennaio 2027, Bertrand G 23-24).
+  Senza jolly e senza correzioni modello IDENTICO a v25.29 (25 casi, anche via
+  `_generate_full`; anche con assenze e `jolly_rhythm=False`). Provato:
+  gennaio 2027 dati veri 3+1 generazioni (anche nel browser) zero problemi al
+  verificatore; 26 mesi con assenze casuali, regola mai allentata; correzione
+  impossibile (Bertrand N 22 + G 23) rifiutata con diagnosi.
 
 ## Repository Git
 

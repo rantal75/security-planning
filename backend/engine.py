@@ -44,7 +44,9 @@ REGOLE CONFERMATE E MANTENUTE (già presenti, verificate corrette):
   - Range di notti mensili secondo la preferenza (Notte/Giorno/Neutro).
   - Modalità "Jolly" per chi ha assenze nel mese: perde i vincoli di ritmo
     rigido (blocco da 3, niente giorni isolati) per dare flessibilità al
-    solutore nel coprire i buchi.
+    solutore nel coprire i buchi. MODIFICA (v25.30): i giorni isolati sono
+    di nuovo vietati anche ai Jolly (resta libero solo il blocco da 3); se il
+    mese non esce, generate() torna al comportamento precedente.
   - Rientro dalle ferie: il primo giorno dopo un'assenza deve essere lavorato.
   - Pesi gerarchici (ROMEO 9, BERTRAND 8, ZUPPARDO 8, FUSCO 7, altri 5).
   - Esubero/carenza squadra: allargamento della copertura giornaliera.
@@ -224,6 +226,9 @@ class EngineResult:
     # giorni in cui il capo mancava e nessuno ha potuto sostituirlo.
     chef_subs: dict = field(default_factory=dict)
     chef_uncovered: list = field(default_factory=list)
+    # v25.30: True se per chi ha ferie/malattia nel mese è stato necessario ammettere
+    # giorni di riposo o di lavoro isolati (il mese non usciva con la regola).
+    jolly_relaxed: bool = False
 
 
 class ShiftEngine:
@@ -292,6 +297,9 @@ class ShiftEngine:
         self.allow_night4 = allow_night4
         self.prev_tail = prev_tail
         self.chef_candidates = chef_candidates
+        # v25.30: niente giorno isolato (riposo o lavoro) anche per chi ha ferie/malattia nel mese;
+        # diventa False solo se il mese non esce con la regola (gradino in generate).
+        self.jolly_rhythm = True
         self.tail_level = 0   # 0 = tutte le regole a cavallo; 1 = solo sicurezza; 2 = solo Giornata dopo Notte; 3 = nessuna
         self.holiday_history = holiday_history or {}
         self.prev_december = prev_december
@@ -685,6 +693,27 @@ class ShiftEngine:
                     if r <= nd and not is_abs.get((w, r), 0):
                         model.Add(work[w, r] == 1)
 
+            # --- v25.30: anche i Jolly (ferie/malattia nel mese) non hanno giorni isolati ---
+            # Stesse regole dei non-jolly qui sotto, SENZA il blocco da 3. Accanto a un'assenza
+            # il riposo isolato resta ammesso (come per tutti). Blocco separato e solo per i
+            # jolly: per chi non ha assenze il modello non cambia.
+            if self.is_jolly[eid] and self.jolly_rhythm:
+                if tail and self.tail_level == 0:
+                    if prev is not None and is_w(prev) and is_r(last) and not is_abs[w, 1]:
+                        model.Add(work[w, 1] == 0)
+                    if is_w(last) and nd >= 2 and not is_abs[w, 2]:
+                        model.AddBoolOr([rest[w, 1].Not(), work[w, 2].Not()])
+                    if prev is not None and is_r(prev) and is_w(last):
+                        model.Add(rest[w, 1] == 0)
+                    if is_r(last) and nd >= 2:
+                        model.AddBoolOr([work[w, 1].Not(), rest[w, 2].Not()])
+                for d in range(2, nd):
+                    if is_abs[w, d - 1] or is_abs[w, d + 1]:
+                        continue
+                    model.AddBoolOr([work[w, d - 1].Not(), rest[w, d].Not(), work[w, d + 1].Not()])
+                for d in range(2, nd):
+                    model.AddBoolOr([rest[w, d - 1].Not(), work[w, d].Not(), rest[w, d + 1].Not()])
+
             # --- Ritmo 2-2 (Sez. 4), rilassato per i Jolly ---
             if not self.is_jolly[eid]:
                 if tail and self.tail_level == 0:
@@ -889,6 +918,14 @@ class ShiftEngine:
             return self.generate(time_limit=time_limit, feasibility_only=feasibility_only,
                                  diagnose=diagnose)
 
+        if (status == cp_model.INFEASIBLE and self.jolly_rhythm and any(self.is_jolly.values())
+                and self.allow_two_block3 and (self.month != 2 or self.allow_night4)):
+            # v25.30: il mese non esce con "niente giorno isolato" per i jolly: si riprova
+            # come prima della v25.30 (jolly liberi), prima di allentare le regole a cavallo.
+            self.jolly_rhythm = False
+            return self.generate(time_limit=time_limit, feasibility_only=feasibility_only,
+                                 diagnose=diagnose)
+
         if (status == cp_model.INFEASIBLE and self.prev_tail and self.tail_level < 3
                 and self.allow_two_block3 and (self.month != 2 or self.allow_night4)):
             # Ultimi ripieghi (v25.27): il mese non esce nemmeno con i ripieghi precedenti
@@ -896,6 +933,7 @@ class ShiftEngine:
             # tolgono le regole di ritmo, poi quelle di sicurezza, in ultimo tutte): meglio un
             # planning con meno continuità (segnalato) che nessun planning.
             self.tail_level += 1
+            self.jolly_rhythm = True   # v25.30: a ogni gradino si riprova prima con la regola dei jolly
             return self.generate(time_limit=time_limit, feasibility_only=feasibility_only,
                                  diagnose=diagnose)
 
@@ -979,6 +1017,7 @@ class ShiftEngine:
             ssiap_active=self.ssiap_active,
             ssiap_skipped=self.ssiap_skipped,
             ssiap_overlaps=self._count_ssiap_overlaps(days_out) if self.ssiap_active else 0,
+            jolly_relaxed=any(self.is_jolly.values()) and not self.jolly_rhythm,
         )
 
     def _tail_for(self, eid: str):

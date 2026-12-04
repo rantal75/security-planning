@@ -106,6 +106,8 @@ const I18N = {
     ssiap_overlap_note: "Nota: in {n} turni i capo squadra (SSIAP 2) lavorano insieme perché per far uscire il mese non era possibile evitarlo.",
     ssiap_skipped_note: "Nota: la regola \"capo squadra non insieme\" non è stata applicata perché i capo squadra (SSIAP 2) sono più di 3.",
     relaxed_night4_note: "In alcune notti ci sono 4 persone invece di 3, perché con questa squadra a febbraio i posti normali non bastano.",
+    jolly_relaxed_note: "Per chi ha ferie o malattia nel mese ci sono giorni di riposo o di lavoro isolati, perché altrimenti il mese non usciva.",
+    overrides_note: "Correzioni a mano rispettate nel calcolo: {n}.",
     saved_empty: "Nessun planning salvato per ora.",
     saved_select_none: "— Seleziona un mese —",
     boundary_warning_title: "Continuità con il mese precedente salvato",
@@ -282,6 +284,8 @@ const I18N = {
     ssiap_overlap_note: "Note : dans {n} postes les chefs d'équipe (SSIAP 2) travaillent ensemble, car il n'était pas possible de l'éviter pour faire sortir le mois.",
     ssiap_skipped_note: "Note : la règle « chefs d'équipe pas ensemble » n'a pas été appliquée car il y a plus de 3 chefs d'équipe (SSIAP 2).",
     relaxed_night4_note: "Certaines nuits comptent 4 personnes au lieu de 3, car avec cette équipe les places normales ne suffisent pas en février.",
+    jolly_relaxed_note: "Pour les personnes en congé ou en maladie ce mois-ci, il y a des jours de repos ou de travail isolés, sinon le mois ne sortait pas.",
+    overrides_note: "Corrections manuelles respectées dans le calcul : {n}.",
     saved_empty: "Aucun planning enregistré pour l'instant.",
     saved_select_none: "— Sélectionner un mois —",
     boundary_warning_title: "Continuité avec le mois précédent enregistré",
@@ -1249,6 +1253,8 @@ async function doGenerate() {
     statusEl.textContent = otCount > 0 ? t("overtime_used_ok").replace("{n}", otCount) : t("generated_ok");
     if (LAST_RESULT.relaxed_block3) statusEl.textContent += " " + t("relaxed_note");
     if (LAST_RESULT.relaxed_night4) statusEl.textContent += " " + t("relaxed_night4_note");
+    if (LAST_RESULT.jolly_relaxed) statusEl.textContent += " " + t("jolly_relaxed_note");
+    if (LAST_RESULT.overrides_count) statusEl.textContent += " " + t("overrides_note").replace("{n}", LAST_RESULT.overrides_count);
     const subsByPerson = {};
     Object.entries(LAST_RESULT.chef_subs || {}).forEach(([d, id]) => { (subsByPerson[id] ||= []).push(parseInt(d)); });
     const subList = Object.entries(subsByPerson).map(([id, ds]) => `${employeeName(id)} (${ds.sort((a, b) => a - b).join(", ")})`);

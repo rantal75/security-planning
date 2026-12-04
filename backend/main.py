@@ -854,9 +854,18 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
     prev_dec = None
     if month == 1:
         prev_dec = _load_saved_days(db, year - 1, 12) or _synthesize_prev_december(db, year, tail_manual)
+    engine_constraints = {k: v for k, v in constraints.items() if k[1] not in trainee_ids}
+    # v25.30: le correzioni a mano salvate del mese entrano nel motore PRIMA del calcolo, come
+    # vincoli Giornata/Notte/Riposo: il motore organizza il resto intorno (prima venivano solo
+    # sovrapposte dopo e potevano dare, per esempio, una Giornata subito dopo una Notte).
+    # Non sostituiscono ferie, malattia, sostituzione capo o recupero dello stesso giorno.
+    overrides = _load_overrides_map(db, year, month)
+    for (d, eid), assignment in overrides.items():
+        if eid in worker_ids and constraints.get((d, eid)) not in ("ferie", "malattia", "chef2", "recupero"):
+            engine_constraints[(d, eid)] = assignment
     engine = ShiftEngine(
         [e for e in employees if e["id"] not in trainee_ids], year, month,
-        {k: v for k, v in constraints.items() if k[1] not in trainee_ids}, chef_present,
+        engine_constraints, chef_present,
         overtime_ids=set(overtime_employee_ids or []),
         overtime_max_extra=overtime_max_extra,
         holiday_history=_load_holiday_history(db, before_year=year) if month == 12 else None,
@@ -875,8 +884,10 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
     if trainees:
         trainee_mod.apply_trainees(result, trainees, constraints, year, month)
 
-    overrides = _load_overrides_map(db, year, month)
+    # Restano sovrapposte anche dopo (senza effetto per quelle già rispettate dal motore):
+    # servono per i nuovi agenti e per i giorni con ferie/malattia/capo/recupero.
     _apply_overrides(result.days, overrides)
+    result.overrides_count = len(overrides)
     return employees, result
 
 
@@ -921,6 +932,10 @@ def generate_planning(payload: schemas.GenerateIn):
             "tail_dropped": result.tail_dropped,
             "tail_level": result.tail_level,
             "tail_source": getattr(result, "tail_source", None),
+            # v25.30: giorni isolati ammessi per chi ha ferie/malattia (il mese non usciva) e
+            # numero di correzioni a mano del mese rispettate dal calcolo.
+            "jolly_relaxed": result.jolly_relaxed,
+            "overrides_count": getattr(result, "overrides_count", 0),
         }
     finally:
         db.close()
