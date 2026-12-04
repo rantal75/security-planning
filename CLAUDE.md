@@ -462,6 +462,20 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   verificatore; 26 mesi con assenze casuali, regola mai allentata; correzione
   impossibile (Bertrand N 22 + G 23) rifiutata con diagnosi.
 
+- **v25.31** — Stampa (solo frontend). `#p-print-orientation` parte da
+  `portrait`. Classe `.no-print` (nascosta in `@media print`): `#chef-sub-row`,
+  card Correzione manuale, recuperi da scontare, card Planning salvati. In
+  stampa `#tab-planning .grid-2` torna visibile (block) e la card del
+  riepilogo (`.print-page2`) va a pagina nuova (`break-before: page`), card
+  bianche. Verticale: `fitPortraitSizing()` clona la tabella in un div
+  `.print-measure` (733 px = 194 mm, stesse regole della stampa verticale,
+  duplicate nel CSS: TENERLE ALLINEATE) e scende da 18 px di 0,25 finché
+  l'altezza è <= `PRINT_PORTRAIT_MAX_H` (1035; area utile 1062 = 281 mm,
+  provato: 1051 sta, 1085 sborda). `fmt()` unisce con `,<wbr>` e in stampa
+  `word-break: normal; overflow-wrap: anywhere` (a capo dopo le virgole); `th`
+  in stampa 0.78em nowrap. `beforeprint` chiama `applyPrintSizing` (Ctrl+P).
+  Prova: Chrome headless via CDP `Page.printToPDF` su server di prova.
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su

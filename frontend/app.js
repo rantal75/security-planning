@@ -1399,7 +1399,9 @@ function renderPlanningTable() {
         if (isBoss(id)) s = `<span class="boss-name" title="${t("boss_name")}">${s}</span>`;
         return s;
       })
-      .join(",");
+      // v25.31: <wbr> = in stampa si va a capo dopo una virgola, mai a metà di una sigla
+      // (a schermo non cambia nulla: le celle non vanno a capo).
+      .join(",<wbr>");
     const holes = (shift) => (uncoveredByDay[d] || []).filter(u => u.shift === shift)
       .map(u => ` <span class="uncovered-badge" title="${shortName(u.employee_id)}">${t("var_uncovered_badge")}</span>`).join("");
 
@@ -2180,12 +2182,38 @@ async function exportFromScreen() {
 //   spesso serve andare a capo. Non si forza più una pagina sola: con 31
 //   giorni e una squadra numerosa è realistico che serva una seconda
 //   pagina, ed è preferibile a un font illeggibile.
+// v25.31: area utile A4 verticale con margini 8 mm = 194 x 281 mm = 733 x 1062 px (96 dpi).
+// Si tiene un margine di sicurezza in altezza per gli arrotondamenti del browser.
+const PRINT_PORTRAIT_MAX_H = 1035;
+function fitPortraitSizing() {
+  const table = document.querySelector("#planning-table-wrap table.planning");
+  const fallback = { fontSize: "9.5px", padV: "2.5px", padH: "3px" };
+  if (!table) return fallback;
+  const box = document.createElement("div");
+  box.className = "print-measure";
+  box.appendChild(table.cloneNode(true));
+  document.body.appendChild(box);
+  let best = null;
+  for (let fs = 18; fs >= 7; fs -= 0.25) {
+    const padV = Math.max(1, Math.round(fs * 0.22 * 4) / 4);
+    box.style.setProperty("--print-font-size", fs + "px");
+    box.style.setProperty("--print-cell-pad-v", padV + "px");
+    box.style.setProperty("--print-cell-pad-h", "3px");
+    if (box.offsetHeight <= PRINT_PORTRAIT_MAX_H) { best = { fontSize: fs + "px", padV: padV + "px", padH: "3px" }; break; }
+  }
+  box.remove();
+  return best || { fontSize: "7px", padV: "1px", padH: "2px" };
+}
+
 function applyPrintSizing() {
   const numDays = LAST_RESULT ? LAST_RESULT.num_days : 31;
   const portrait = document.getElementById("p-print-orientation").value === "portrait";
   let fontSize, padV, padH;
   if (portrait) {
-    fontSize = "9.5px"; padV = "2.5px"; padH = "3px";
+    // v25.31: il planning deve riempire UNA pagina A4 verticale con il carattere più grande
+    // possibile (il riepilogo va a pagina 2). Si misura una copia nascosta della tabella,
+    // larga quanto l'area utile (194 mm = 733 px), scendendo di 0,25 px finché sta in altezza.
+    ({ fontSize, padV, padH } = fitPortraitSizing());
   } else if (numDays <= 28) {
     fontSize = "12px"; padV = "3.5px"; padH = "6px";
   } else if (numDays <= 30) {
@@ -2204,6 +2232,8 @@ document.getElementById("btn-print").addEventListener("click", () => {
   applyPrintSizing();
   window.print();
 });
+// v25.31: stessa impaginazione anche stampando con Ctrl+P dal browser.
+window.addEventListener("beforeprint", applyPrintSizing);
 
 // ---------------------------------------------------------------
 // Avvio

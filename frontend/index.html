@@ -6,7 +6,7 @@
 <title>Gestione Sicurezza — Planning Turni</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=25.30">
+<link rel="stylesheet" href="style.css?v=25.31">
 </head>
 <body>
 
@@ -137,7 +137,7 @@
         <span class="brand-title" data-i18n="app_title">Gestione Sicurezza</span>
         <span class="brand-sub" data-i18n="app_sub">Planning turni H24</span>
       </div>
-      <span class="version-tag" title="Versione applicazione">v25.30</span>
+      <span class="version-tag" title="Versione applicazione">v25.31</span>
     </div>
     <div class="topbar-right">
       <span id="current-user" class="current-user hidden"></span>
@@ -315,14 +315,14 @@
         </select>
         <button id="btn-export" class="btn ghost"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-download"></use></svg><span data-i18n="btn_export">Esporta Excel</span></button>
         <select id="p-print-orientation">
+          <option value="portrait" data-i18n="opt_portrait" selected>Stampa: Verticale</option>
           <option value="landscape" data-i18n="opt_landscape">Stampa: Orizzontale</option>
-          <option value="portrait" data-i18n="opt_portrait">Stampa: Verticale</option>
         </select>
         <button id="btn-print" class="btn ghost"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-printer"></use></svg><span data-i18n="btn_print">Stampa A4</span></button>
         <button id="btn-save-planning" class="btn ghost"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-save"></use></svg><span data-i18n="btn_save_planning">Salva planning</span></button>
       </div>
 
-      <div id="chef-sub-row" class="chef-sub-row hidden">
+      <div id="chef-sub-row" class="chef-sub-row no-print hidden">
         <span class="lbl" data-i18n="chef_sub_label">Se il capo è assente lo sostituisce:</span>
         <div id="chef-sub-chips" class="chef-sub-chips"></div>
         <span class="hint" data-i18n="chef_sub_hint">Il motore sceglie tra i selezionati, di preferenza l'Aggiunto.</span>
@@ -388,7 +388,7 @@
       </div>
 
       <div class="grid-2">
-        <div class="card">
+        <div class="card no-print">
           <h2><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-wrench"></use></svg><span data-i18n="correction_title">Correzione manuale</span></h2>
           <form id="correction-form" class="field-row wrap">
             <label>
@@ -413,15 +413,16 @@
           <button id="btn-clear-overrides" class="btn danger small"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-warning"></use></svg><span data-i18n="btn_reset_overrides">Azzera correzioni manuali del mese</span></button>
         </div>
 
-        <div class="card">
+        <!-- v25.31: in stampa il riepilogo va da solo a pagina 2 -->
+        <div class="card print-page2">
           <h2 data-i18n="counts_title">Riepilogo turni per dipendente</h2>
           <div id="counts-list" class="counts-list"></div>
-          <h2 class="recovery-pending-title"><svg class="icon icon-ot" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-plus-circle"></use></svg><span data-i18n="recovery_pending_title">Giorni di recupero ancora da scontare</span></h2>
-          <div id="recovery-pending-list" class="recovery-list"></div>
+          <h2 class="recovery-pending-title no-print"><svg class="icon icon-ot" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-plus-circle"></use></svg><span data-i18n="recovery_pending_title">Giorni di recupero ancora da scontare</span></h2>
+          <div id="recovery-pending-list" class="recovery-list no-print"></div>
         </div>
       </div>
 
-      <div class="card">
+      <div class="card no-print">
         <h2><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-archive"></use></svg><span data-i18n="saved_title">Planning salvati</span></h2>
         <div class="field-row wrap">
           <label class="grow">
@@ -479,6 +480,6 @@
   </div>
 </div>
 
-<script src="app.js?v=25.30"></script>
+<script src="app.js?v=25.31"></script>
 </body>
 </html>

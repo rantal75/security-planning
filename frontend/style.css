@@ -475,11 +475,11 @@ mark.hl {
 }
 
 @media print {
-  .topbar, .tabs, .generate-bar, .grid-2, .status-msg, .warning-box, .view-banner, .overtime-panel { display: none !important; }
+  .topbar, .tabs, .generate-bar, .status-msg, .warning-box, .view-banner, .overtime-panel { display: none !important; }
   body { background: white; color: black; font-size: var(--print-font-size); line-height: 1.15; }
   .shell { max-width: none; width: 100%; margin: 0; padding: 0; page: landscape-page; }
   .shell.print-portrait { page: portrait-page; }
-  .card { border: none; padding: 0; margin: 0; }
+  .card { border: none; padding: 0; margin: 0; background: white !important; box-shadow: none !important; }
   #planning-table-wrap { overflow: visible; }
 
   table.planning {
@@ -494,7 +494,8 @@ mark.hl {
     background: white !important;
     padding: var(--print-cell-pad-v) var(--print-cell-pad-h);
     white-space: normal;      /* evita che nomi lunghi sforino la colonna */
-    word-break: break-word;
+    word-break: normal;       /* v25.31: si va a capo dopo le virgole (<wbr>), non dentro le sigle */
+    overflow-wrap: anywhere;  /* ...salvo una parola più larga della colonna */
     vertical-align: top;
   }
   /* Larghezze dedicate: più spazio alle colonne con più nominativi
@@ -533,7 +534,40 @@ mark.hl {
      su carta/PDF (richiesta esplicita dell'utente, colore scelto per non
      confondersi con la Notte, che in stampa è comunque nera). */
   table.planning td .ot-name { color: #1B7A3D !important; font-weight: 700; text-decoration: none; }
+
+  /* v25.31: pagina 1 = solo il planning; pagina 2 = "Riepilogo turni per dipendente".
+     Non si stampano: sostituto del capo, correzione manuale, recuperi da scontare,
+     planning salvati (.no-print). */
+  .no-print { display: none !important; }
+  /* v25.31: intestazioni più piccole e su una riga ("Giorno", "Malattia" non vanno a capo) */
+  table.planning th { font-size: 0.78em; white-space: nowrap; overflow: hidden; position: static; }
+  #tab-planning .grid-2 { display: block !important; }
+  .print-page2 { break-before: page; page-break-before: always; }
+  .print-page2 h2 { font-size: 14px; margin: 0 0 8px; color: black; }
+  .print-page2 .counts-list { gap: 3px; font-size: 10.5px; }
+  .print-page2 .count-row { background: white !important; color: black !important; border: 1px solid #999; padding: 3px 8px; break-inside: avoid; }
+  .print-page2 .count-row .icon { color: black !important; }
+  .print-page2 .count-row .wk, .print-page2 .count-row .ot-badge { color: #333 !important; }
+  .print-page2 .count-row .wk.wk-warn { color: black !important; font-weight: 700; }
 }
+
+/* v25.31: copia nascosta della tabella usata da applyPrintSizing() per misurare, con le
+   stesse regole della stampa verticale, il carattere più grande che sta in una pagina A4. */
+.print-measure { position: absolute; left: -10000px; top: 0; width: 733px; visibility: hidden; }
+.print-measure table.planning { width: 100%; table-layout: fixed; font-size: var(--print-font-size); line-height: 1.15; }
+.print-measure table.planning th, .print-measure table.planning td {
+  border: 1px solid #333; padding: var(--print-cell-pad-v) var(--print-cell-pad-h);
+  white-space: normal; word-break: normal; overflow-wrap: anywhere; vertical-align: top; position: static;
+}
+.print-measure table.planning th { font-size: 0.78em; white-space: nowrap; overflow: hidden; }
+.print-measure table.planning th:nth-child(1), .print-measure table.planning td:nth-child(1) { width: 7%; }
+.print-measure table.planning th:nth-child(2), .print-measure table.planning td:nth-child(2) { width: 5%; }
+.print-measure table.planning th:nth-child(3), .print-measure table.planning td:nth-child(3) { width: 19%; }
+.print-measure table.planning th:nth-child(4), .print-measure table.planning td:nth-child(4) { width: 17%; }
+.print-measure table.planning th:nth-child(5), .print-measure table.planning td:nth-child(5) { width: 24%; }
+.print-measure table.planning th:nth-child(6), .print-measure table.planning td:nth-child(6) { width: 8%; }
+.print-measure table.planning th:nth-child(7), .print-measure table.planning td:nth-child(7) { width: 10%; }
+.print-measure table.planning th:nth-child(8), .print-measure table.planning td:nth-child(8) { width: 10%; }
 
 /* ---------- v25.8: variazioni su un planning salvato ---------- */
 .variations-card h3 { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 16px 0 8px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
