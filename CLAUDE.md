@@ -476,6 +476,17 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   in stampa 0.78em nowrap. `beforeprint` chiama `applyPrintSizing` (Ctrl+P).
   Prova: Chrome headless via CDP `Page.printToPDF` su server di prova.
 
+- **v25.32** — `trainee.py` (motore NON toccato): weekend liberi del nuovo
+  agente. In `_solve`, per ogni sabato `fw` = sab e dom senza lavoro (stessa
+  definizione del motore), `WEEKEND_FREE_BONUS`=30 ciascuno e, se non jolly,
+  `WEEKEND_TWO_FREE_BONUS`=2500 se >= `MIN_FREE_WEEKENDS`=2 (morbido, a ogni
+  gradino). 2500 > 5 x (1000-600): pesa più di "non superare NORMAL_MAX".
+  `info[eid]["free_weekends"]`. Causa: gennaio 2027 Ielo (`new_from` 2027-01)
+  4 weekend lavorati su 5. Provato: 14 mesi (anche con ferie), confronto
+  vecchio/nuovo sullo stesso `result` del motore: weekend liberi 0-2 → 2-4,
+  `with_team` sempre pieno, `over_max` +1 solo a settembre, regole personali
+  rispettate (verificatore indipendente).
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su

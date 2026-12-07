@@ -30,6 +30,14 @@ NORMAL_MAX = {"giorno": 4, "notte": 3}   # presenza massima normale, lui compres
 TEAM_FULL_SCORE = 1000      # >= MIN_COLLEAGUES colleghi e presenza normale rispettata
 TEAM_OVER_SCORE = 600       # >= MIN_COLLEAGUES colleghi ma con lui si supera il massimo
 TEAM_PARTIAL_SCORE = 100    # per ogni collega, se sono meno di MIN_COLLEAGUES
+# v25.32: weekend liberi (sabato e domenica senza turni), come per gli altri nel motore:
+# almeno 2 nel mese, se possibile. Regola MORBIDA (premio), mai causa di "nessuna soluzione".
+# Il premio per 2 weekend liberi vale più di 5 turni spostati sopra la presenza normale
+# (5 x (1000 - 600) = 2000), quindi pesa più di "non superare il massimo"; il motore
+# garantisce già almeno 2 persone per turno, per cui "tre con lui" resta sempre rispettata.
+WEEKEND_TWO_FREE_BONUS = 2500
+WEEKEND_FREE_BONUS = 30     # per ogni weekend libero (come nel motore)
+MIN_FREE_WEEKENDS = 2
 
 
 def is_training(emp: dict, year: int, month: int) -> bool:
@@ -109,8 +117,25 @@ def _solve(nd, year, month, regs_g, regs_n, cons, target, jolly, level):
             return TEAM_PARTIAL_SCORE * regs
         return TEAM_FULL_SCORE if regs + 1 <= NORMAL_MAX[kind] else TEAM_OVER_SCORE
 
+    # v25.32: weekend liberi (stessa definizione del motore: sabato e domenica senza turni;
+    # il premio per arrivare a 2 vale solo senza ferie/malattia nel mese, come nel motore).
+    bonus = []
+    free_weekends = []
+    for d in range(1, nd):
+        if date(year, month, d).weekday() == 5:
+            fw = m.NewBoolVar(f"fw{d}")
+            m.Add(fw <= 1 - work[d])
+            m.Add(fw <= 1 - work[d + 1])
+            m.Add(fw >= (1 - work[d]) + (1 - work[d + 1]) - 1)
+            free_weekends.append(fw)
+            bonus.append(fw * WEEKEND_FREE_BONUS)
+    if free_weekends and not jolly:
+        two = m.NewBoolVar("two_free_weekends")
+        m.Add(sum(free_weekends) >= MIN_FREE_WEEKENDS).OnlyEnforceIf(two)
+        bonus.append(two * WEEKEND_TWO_FREE_BONUS)
+
     m.Maximize(sum(g[d] * score(regs_g[d], "giorno") + n[d] * score(regs_n[d], "notte")
-                   for d in range(1, nd + 1)))
+                   for d in range(1, nd + 1)) + sum(bonus))
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = 10
@@ -162,7 +187,9 @@ def apply_trainees(result, trainees: list[dict], constraints: dict, year: int, m
         result.targets[eid] = target
         result.riposi_dovuti[eid] = rest_due
         result.night_targets[eid] = JOLLY_NIGHTS if abs_days else NO_PREF_NIGHTS
+        free_we = sum(1 for d in range(1, nd) if date(year, month, d).weekday() == 5
+                      and plan[d] not in ("giorno", "notte") and plan[d + 1] not in ("giorno", "notte"))
         info[eid] = {"shifts": shifts, "with_team": with_team, "over_max": over_max,
-                     "min_team": MIN_TEAM, "relaxed": level}
+                     "min_team": MIN_TEAM, "relaxed": level, "free_weekends": free_we}
     result.trainees = info
     return info
