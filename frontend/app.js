@@ -124,6 +124,41 @@ const I18N = {
     btn_overtime_regenerate: "Rigenera con straordinario",
     overtime_still_no_solution: "Ancora nessuna soluzione, anche con lo straordinario selezionato. Prova ad aggiungere altri dipendenti disponibili o ad aumentare i giorni extra.",
     overtime_used_ok: "Planning generato con {n} giorno/i di straordinario.",
+    fail_title: "Il planning di {month} non esce", fail_see: "Vedi perché",
+    fail_error_title: "Il calcolo si è interrotto",
+    fail_error: "Non è un problema di turni: la pagina non ha ricevuto risposta dal server. Controlla la connessione e riprova.",
+    fail_together: "Questi giorni non possono stare insieme:", fail_single: "Questo giorno non è possibile:",
+    fail_absences: "Con le sue assenze e senza altri giorni imposti, i turni non tornano.",
+    fail_near: "Assenze vicine: {list}.", fail_why: "Motivo", fail_how: "Come correggere", fail_manual: "correzione a mano",
+    fail_fix: "Togli {list}", fail_fix_go: "Togli e riprova", fail_fix_ok: "provato: il planning esce", fail_fix_no: "da solo non basta",
+    fail_fix_none: "Non basta togliere uno o due di questi giorni: rivedi tutti i vincoli di questa persona, comprese le assenze.",
+    fail_fix_absence: "Sposta o accorcia le assenze di questa persona, poi riprova.",
+    fail_day_short: "{day}: troppe persone assenti o a riposo. Ne restano {n}, ne servono almeno {k} (2 di Giornata e 2 di Notte).",
+    fail_day_many: "{day}: {shift} imposta a {n} persone, il massimo è {k}.",
+    fail_day_remove: "Togli il vincolo ad almeno {n} di queste persone.",
+    fail_day_absences: "Tieni disponibili almeno {n} persone in più in quel giorno: togli i riposi o sposta le ferie.",
+    fail_team: "Troppe assenze nel mese: in totale ci sono {n} turni disponibili, ma ne servono almeno {k}.",
+    fail_team_fix: "Sposta alcune ferie in un altro mese, oppure usa lo straordinario.",
+    fail_unknown: "Nessun vincolo da solo spiega il problema: è l'insieme di assenze e giorni imposti che non lascia abbastanza persone.",
+    fail_tight: "Guarda prima questi giorni, dove ci sono meno persone: {list}.", fail_tight_day: "{day} ({n} disponibili)",
+    fail_timeout: "Il tempo di calcolo è finito prima di trovare una soluzione. Non è detto che il mese sia impossibile: prova ancora.",
+    fail_goto: "Vai a Ferie & Vincoli", fail_retry: "Riprova", fail_close: "Chiudi", fail_removed: "Tolto: {list}.",
+    rule_day_after_night: "dopo una Notte non si può fare la Giornata il giorno dopo",
+    rule_rest2: "finite le Notti servono almeno 2 giorni di riposo",
+    rule_work4: "non si lavora più di 3 giorni di fila",
+    rule_rest4: "non si fanno più di 3 giorni di riposo di fila",
+    rule_return: "il primo giorno dopo ferie o malattia si lavora",
+    rule_chef: "dopo aver sostituito il capo servono 2 giorni di riposo",
+    rule_iso_rest: "il riposo è di almeno 2 giorni di fila, mai uno solo",
+    rule_iso_work: "si lavora almeno 2 giorni di fila, mai uno solo",
+    rule_block3: "nel mese servono 1 o 2 blocchi da 3 giorni di lavoro",
+    rule_quota: "nel mese deve fare {target} giorni di lavoro",
+    rule_nights: "nel mese deve fare da {n1} a {n2} Notti",
+    rule_days: "nel mese deve fare da {g1} a {g2} Giornate",
+    rule_limits: "deve rispettare il suo numero di Giornate e di Notti nel mese",
+    rule_weekday: "deve fare almeno {wd} Giornate dal lunedì al venerdì",
+    rule_holiday: "chi lavora a Natale non lavora a Capodanno",
+    rule_none: "è in ferie o malattia tutto il mese",
     diag_intro: "Causa probabile:",
     diag_chef2: "la sostituzione del capo per {name} il giorno {day} è in conflitto con le regole di sicurezza (es. impossibile lavorare Giornata il giorno subito dopo una Notte, o copertura insufficiente quel giorno).",
     diag_riposo: "il riposo per {name} il giorno {day} è in conflitto con le altre regole del mese (es. nessun giorno di riposo isolato, massimo 4 giorni di riposo consecutivi).",
@@ -319,6 +354,41 @@ const I18N = {
     btn_overtime_regenerate: "Régénérer avec heures sup.",
     overtime_still_no_solution: "Toujours aucune solution, même avec les heures sup. sélectionnées. Essayez d'ajouter d'autres agents disponibles ou d'augmenter le nombre de jours.",
     overtime_used_ok: "Planning généré avec {n} jour(s) d'heures sup.",
+    fail_title: "Le planning ne sort pas : {month}", fail_see: "Voir pourquoi",
+    fail_error_title: "Le calcul s'est interrompu",
+    fail_error: "Ce n'est pas un problème de services : la page n'a pas reçu de réponse du serveur. Vérifiez la connexion et réessayez.",
+    fail_together: "Ces jours ne peuvent pas aller ensemble :", fail_single: "Ce jour n'est pas possible :",
+    fail_absences: "Avec ses absences, même sans autre jour imposé, le compte des services n'est pas possible.",
+    fail_near: "Absences proches : {list}.", fail_why: "Raison", fail_how: "Comment corriger", fail_manual: "correction manuelle",
+    fail_fix: "Retirer {list}", fail_fix_go: "Retirer et réessayer", fail_fix_ok: "testé : le planning sort", fail_fix_no: "seul, cela ne suffit pas",
+    fail_fix_none: "Retirer un ou deux de ces jours ne suffit pas : revoyez toutes les contraintes de cette personne, absences comprises.",
+    fail_fix_absence: "Déplacez ou raccourcissez les absences de cette personne, puis réessayez.",
+    fail_day_short: "{day} : trop de personnes absentes ou en repos. Il en reste {n}, il en faut au moins {k} (2 de Jour et 2 de Nuit).",
+    fail_day_many: "{day} : {shift} imposée à {n} personnes, le maximum est {k}.",
+    fail_day_remove: "Retirez la contrainte à au moins {n} de ces personnes.",
+    fail_day_absences: "Gardez au moins {n} personnes de plus disponibles ce jour-là : retirez des repos ou déplacez des congés.",
+    fail_team: "Trop d'absences dans le mois : il y a {n} services disponibles au total, il en faut au moins {k}.",
+    fail_team_fix: "Déplacez des congés vers un autre mois, ou utilisez les heures sup.",
+    fail_unknown: "Aucune contrainte n'explique seule le problème : c'est l'ensemble des absences et des jours imposés qui ne laisse pas assez de personnes.",
+    fail_tight: "Regardez d'abord ces jours, où il y a le moins de monde : {list}.", fail_tight_day: "{day} ({n} disponibles)",
+    fail_timeout: "Le temps de calcul s'est terminé avant de trouver une solution. Le mois n'est pas forcément impossible : réessayez.",
+    fail_goto: "Aller à Congés & Contraintes", fail_retry: "Réessayer", fail_close: "Fermer", fail_removed: "Retiré : {list}.",
+    rule_day_after_night: "après une Nuit, pas de Journée le lendemain",
+    rule_rest2: "après les Nuits, il faut au moins 2 jours de repos",
+    rule_work4: "pas plus de 3 jours de travail de suite",
+    rule_rest4: "pas plus de 3 jours de repos de suite",
+    rule_return: "le premier jour après congés ou maladie est travaillé",
+    rule_chef: "après avoir remplacé le chef, il faut 2 jours de repos",
+    rule_iso_rest: "le repos dure au moins 2 jours de suite, jamais un seul",
+    rule_iso_work: "on travaille au moins 2 jours de suite, jamais un seul",
+    rule_block3: "il faut 1 ou 2 blocs de 3 jours de travail dans le mois",
+    rule_quota: "doit faire {target} jours de travail dans le mois",
+    rule_nights: "doit faire de {n1} à {n2} Nuits dans le mois",
+    rule_days: "doit faire de {g1} à {g2} Journées dans le mois",
+    rule_limits: "doit respecter son nombre de Journées et de Nuits dans le mois",
+    rule_weekday: "doit faire au moins {wd} Journées du lundi au vendredi",
+    rule_holiday: "qui travaille à Noël ne travaille pas au Nouvel An",
+    rule_none: "est en congé ou en maladie tout le mois",
     diag_intro: "Cause probable :",
     diag_chef2: "le remplacement du chef pour {name} le jour {day} est en conflit avec les règles de sécurité (ex. impossible de faire une Journée le lendemain d'une Nuit, ou couverture insuffisante ce jour-là).",
     diag_riposo: "le repos pour {name} le jour {day} est en conflit avec les autres règles du mois (ex. pas de jour de repos isolé, maximum 4 jours de repos consécutifs).",
@@ -1344,20 +1414,183 @@ async function doGenerate() {
     await loadRecoveryBalances();
     return true;
   } catch (e) {
-    const base = OVERTIME_SELECTION.ids.length > 0 ? t("overtime_still_no_solution") : t("none_sol");
-    statusEl.textContent = base + formatDiagnosis(e.detail && e.detail.diagnosis);
+    // v25.36: finestra con il motivo; sotto il pulsante resta un messaggio breve per riaprirla.
+    const noSolution = e.message === "no_solution";
+    LAST_FAILURE = { year, month, detail: e.detail, technical: noSolution ? null : (e.message || "?") };
+    statusEl.textContent = (!noSolution ? t("fail_error_title")
+      : OVERTIME_SELECTION.ids.length > 0 ? t("overtime_still_no_solution")
+      : t("fail_title").replace("{month}", monthLabel(year, month))) + " ";
     statusEl.className = "status-msg error";
-    showOvertimePanel();
+    const see = document.createElement("button");
+    see.type = "button"; see.className = "btn ghost fail-see"; see.textContent = t("fail_see");
+    see.addEventListener("click", openFailure);
+    statusEl.appendChild(see);
+    if (noSolution) showOvertimePanel();
+    openFailure();
     return false;
   }
 }
+
+// ---------------------------------------------------------------
+// v25.36: finestra che spiega perché il planning non esce e come correggerlo.
+// I motivi arrivano dal server (backend/explain.py); qui solo i testi.
+// ---------------------------------------------------------------
+let LAST_FAILURE = null;   // {year, month, detail} oppure {year, month, technical}
+
+function failDay(d) {
+  const dt = new Date(LAST_FAILURE.year, LAST_FAILURE.month - 1, d);
+  return `${I18N[LANG].days_abbr[(dt.getDay() + 6) % 7]} ${d}`;
+}
+function failEntry(x, withName) {
+  const manual = x.override_id ? ` (${t("fail_manual")})` : "";
+  return `${withName ? employeeName(x.employee_id) + ", " : ""}${t("type_" + x.type)} ${failDay(x.day)}${manual}`;
+}
+function failRule(r, p) {
+  const [n1, n2] = p.nights || [], [g1, g2] = p.days_range || [];
+  return t("rule_" + r).replace("{target}", p.target).replace("{n1}", n1).replace("{n2}", n2)
+    .replace("{g1}", g1).replace("{g2}", g2).replace("{wd}", p.weekday_min);
+}
+
+function renderFailure() {
+  const { detail, technical } = LAST_FAILURE;
+  const body = document.getElementById("fail-body");
+  body.replaceChildren();
+  const add = (parent, tag, text, cls) => {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    if (cls) el.className = cls;
+    parent.appendChild(el);
+    return el;
+  };
+  const list = (parent, items) => { const ul = add(parent, "ul"); items.forEach(i => add(ul, "li", i)); };
+  document.getElementById("fail-title").textContent = technical ? t("fail_error_title")
+    : t("fail_title").replace("{month}", monthLabel(LAST_FAILURE.year, LAST_FAILURE.month));
+  if (technical) {
+    add(body, "p", t("fail_error"));
+    add(body, "p", technical, "fail-tech");
+    return;
+  }
+  const problems = detail.problems || [];
+  const fixRow = (parent, entries, fix) => {
+    const row = add(parent, "div", "", "fail-fix");
+    const txt = add(row, "span", t("fail_fix").replace("{list}", entries.map(x => failEntry(x, false)).join(" + ")));
+    if (problems.length < 2 && fix && fix.verified !== undefined) {
+      add(txt, "small", fix.verified ? t("fail_fix_ok") : t("fail_fix_no"), fix.verified ? "ok" : "");
+    }
+    add(row, "button", t("fail_fix_go"), "btn primary").addEventListener("click", () => removeAndRetry(entries));
+  };
+  problems.forEach(p => {
+    const box = add(body, "section", "", "fail-problem");
+    if (p.kind === "person") {
+      add(box, "h3", employeeName(p.employee_id));
+      if (p.entries.length) {
+        add(box, "p", t(p.entries.length > 1 ? "fail_together" : "fail_single"));
+        list(box, p.entries.map(x => failEntry(x, false)));
+      } else add(box, "p", t("fail_absences"));
+      if (p.absences.length) {
+        add(box, "p", t("fail_near").replace("{list}", p.absences.map(a =>
+          `${t("type_" + a.type)} ${a.from === a.to ? a.from : a.from + "–" + a.to}`).join(", ")));
+      }
+      add(box, "h4", t("fail_why"));
+      list(box, (p.rules.length ? p.rules : ["none"]).map(r => failRule(r, p)));
+    } else if (p.kind === "team_short") {
+      add(box, "p", t("fail_team").replace("{n}", p.shifts).replace("{k}", p.needed));
+    } else {
+      const short = p.kind === "day_short";
+      add(box, "p", t(short ? "fail_day_short" : "fail_day_many").replace("{day}", failDay(p.day))
+        .replace("{shift}", t("type_" + p.shift)).replace("{n}", short ? p.available : p.forced)
+        .replace("{k}", short ? p.needed : p.max));
+      list(box, p.people.map(x => `${employeeName(x.employee_id)} (${t("type_" + x.type)})`));
+    }
+    add(box, "h4", t("fail_how"));
+    if (p.fixes.length) {
+      p.fixes.forEach(f => {
+        if (p.kind === "person") fixRow(box, f.entries, f);
+        else {
+          const row = add(box, "div", "", "fail-fix");
+          add(row, "span", failEntry(f.entries[0], true));
+          add(row, "button", t("fail_fix_go"), "btn primary").addEventListener("click", () => removeAndRetry(f.entries));
+        }
+      });
+    } else if (p.kind === "person") add(box, "p", t(p.entries.length ? "fail_fix_none" : "fail_fix_absence"));
+    else if (p.kind === "team_short") add(box, "p", t("fail_team_fix"));
+    else add(box, "p", t(p.kind === "day_many" ? "fail_day_remove" : "fail_day_absences").replace("{n}", p.remove));
+  });
+  if (problems.length) return;
+
+  // Nessuna causa precisa: diagnosi per categorie del motore, tempo scaduto o giorni più stretti
+  const box = add(body, "section", "", "fail-problem");
+  const findings = detail.diagnosis || [];
+  if (detail.timed_out) add(box, "p", t("fail_timeout"));
+  else if (findings.length) {
+    add(box, "p", t("diag_intro"));
+    list(box, diagnosisLines(findings));
+    const culprits = findings.flatMap(f => f.culprits || []).filter(c => c.constraint_id || c.override_id);
+    if (culprits.length) add(box, "h4", t("fail_how"));
+    culprits.slice(0, 6).forEach(c => {
+      const row = add(box, "div", "", "fail-fix");
+      add(row, "span", failEntry(c, true));
+      add(row, "button", t("fail_fix_go"), "btn primary").addEventListener("click", () => removeAndRetry([c]));
+    });
+  } else add(box, "p", t("fail_unknown"));
+  if ((detail.tight || []).length) {
+    add(box, "p", t("fail_tight").replace("{list}", detail.tight.map(x =>
+      t("fail_tight_day").replace("{day}", failDay(x.day)).replace("{n}", x.available)).join(", ")));
+  }
+}
+
+function openFailure() {
+  renderFailure();
+  document.getElementById("fail-overlay").classList.remove("hidden");
+  document.querySelector("#fail-overlay .continuity-box").scrollTop = 0;
+  document.getElementById("fail-close").focus({ preventScroll: true });
+}
+function closeFailure() { document.getElementById("fail-overlay").classList.add("hidden"); }
+
+// Toglie i giorni indicati (vincolo e/o correzione a mano) e rilancia il calcolo.
+async function removeAndRetry(entries) {
+  const what = entries.map(x => failEntry(x, true)).join(" + ");
+  document.querySelectorAll("#fail-overlay button").forEach(b => { b.disabled = true; });
+  try {
+    for (const x of entries) {
+      if (x.override_id) await api(`/planning/override/${x.override_id}`, { method: "DELETE" });
+      if (x.constraint_id) await api(`/constraints/${x.constraint_id}`, { method: "DELETE" });
+    }
+    await loadConstraints();
+    await loadOverrides();
+    await loadRecoveryBalances();
+  } catch (e) {
+    LAST_FAILURE = { year: LAST_FAILURE.year, month: LAST_FAILURE.month, technical: e.message };
+    renderFailure();
+    return;
+  } finally {
+    document.querySelectorAll("#fail-overlay button").forEach(b => { b.disabled = false; });
+  }
+  closeFailure();
+  await doGenerate();
+  const statusEl = document.getElementById("planning-status");
+  statusEl.prepend(t("fail_removed").replace("{list}", what) + " ");
+}
+
+document.getElementById("fail-close").addEventListener("click", closeFailure);
+document.getElementById("fail-retry").addEventListener("click", () => { closeFailure(); doGenerate(); });
+document.getElementById("fail-goto").addEventListener("click", () => {
+  closeFailure();
+  document.querySelector('.tab[data-tab="vincoli"]').click();
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeFailure(); });
 
 // Traduce la diagnosi strutturata restituita dal backend quando la
 // generazione fallisce (vedi engine.py ShiftEngine._diagnose e main.py
 // _generate_full) in una spiegazione leggibile, invece del solo
 // "Nessuna soluzione trovata" — richiesta utente 2026-09-25.
 function formatDiagnosis(diagnosis) {
-  if (!diagnosis || diagnosis.length === 0) return "";
+  const lines = diagnosisLines(diagnosis || []);
+  if (lines.length === 0) return "";
+  return "\n" + t("diag_intro") + "\n" + lines.map(l => "• " + l).join("\n");
+}
+
+function diagnosisLines(diagnosis) {
   const lines = [];
   diagnosis.forEach(finding => {
     if (finding.culprits && finding.culprits.length > 0) {
@@ -1370,8 +1603,7 @@ function formatDiagnosis(diagnosis) {
       lines.push(t("diag_category_" + finding.type));
     }
   });
-  if (lines.length === 0) return "";
-  return "\n" + t("diag_intro") + "\n" + lines.map(l => "• " + l).join("\n");
+  return lines;
 }
 
 // ---------------------------------------------------------------

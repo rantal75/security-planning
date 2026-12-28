@@ -528,6 +528,25 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   Notte) in generate, saved e variazioni; se salvano loro, nello snapshot resta `{}` (nessuno lo
   usa). Motore non toccato.
 
+- **v25.36** — Finestra "Il planning non esce" (`engine.py` NON toccato).
+  `backend/explain.py`: `explain(engine)` usato solo dopo un "non ok":
+  (1) per persona, mini-modello con le regole personali del motore a ripieghi
+  già concessi → gruppo minimo di giorni + regole in conflitto e vincoli da
+  togliere (1, altrimenti 2); (2) giorni con < 4 persone o troppi turni
+  imposti; (3) squadra insufficiente. **Se si cambia una regola personale in
+  `engine.py`, cambiarla anche in `_Person.possible`** e rifare il confronto
+  casuale (vincoli di una persona: explain trova un problema <=> il motore non
+  ha soluzione; fatto: 236 casi, 53 impossibili, 0 differenze). `_generate_full` chiama
+  `generate(diagnose=False)` e poi `_failure_detail()` (main.py), che prova le
+  correzioni col motore (`verify_fixes`, max 4) e usa `engine._diagnose()` solo
+  se explain non trova nulla. 409 con `{error, diagnosis, problems, tight,
+  timed_out}`; ogni giorno ha `constraint_id`/`override_id`. Ai limitati
+  `_hide_failure_limits` toglie `nights`/`days_range` (regola generica
+  `limits`). Frontend: `#fail-overlay`, `LAST_FAILURE`, `renderFailure()`,
+  `removeAndRetry()` (cancella vincolo/correzione e rigenera), testi `fail_*`
+  e `rule_*`. Un errore che non è `no_solution` (server giù) mostra il testo
+  tecnico, non più "nessuna soluzione".
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su

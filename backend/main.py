@@ -10,6 +10,7 @@ Avvio locale:
 poi apri http://127.0.0.1:8000/
 """
 
+import time
 from calendar import monthrange
 from datetime import datetime, timezone
 
@@ -23,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, models, schemas
 from .database import SessionLocal, init_db
+from . import explain as explain_mod
 from . import trainee as trainee_mod
 from . import weekends as weekends_mod
 from .engine import ASSIGNABLE_TYPES, ShiftEngine, holiday_groups_from_december
@@ -133,6 +135,52 @@ def _hide_night_limits(result: dict, request: Request) -> dict:
     if _is_limited(request):
         result["night_targets"] = {}
     return result
+
+
+def _failure_detail(db: Session, engine: ShiftEngine, year: int, month: int, timed_out: bool) -> dict:
+    """v25.36: perché il mese non esce e come correggerlo (la finestra di avviso lo spiega).
+    Prima l'analisi precisa (explain.py); se non trova nulla, la diagnosi per categorie del motore."""
+    problems = explain_mod.explain(engine)
+    if problems:
+        def month_ok(slots: set) -> bool:
+            probe = ShiftEngine(
+                engine.employees, year, month,
+                {k: v for k, v in engine.manual_constraints.items() if k not in slots},
+                engine.chef_present, overtime_ids=engine.overtime_ids,
+                overtime_max_extra=engine.overtime_max_extra, prev_december=engine.prev_december,
+                prev_tail=engine.prev_tail, chef_candidates=engine.chef_candidates,
+                weekend_excess=engine.weekend_excess)
+            return probe.generate(time_limit=6.0, feasibility_only=True, diagnose=False).ok
+        explain_mod.verify_fixes(problems, month_ok)
+    diagnosis = [] if problems or timed_out else engine._diagnose()
+
+    # Da dove viene ogni giorno indicato (vincolo o correzione a mano), per poterlo togliere
+    cons = {(r.day, r.employee_id): r.id for r in
+            db.query(models.ManualConstraint).filter_by(year=year, month=month)}
+    corr = {(r.day, r.employee_id): r.id for r in
+            db.query(models.PlanningOverride).filter_by(year=year, month=month)}
+    def add_ids(x):
+        k = (x["day"], x["employee_id"])
+        x["constraint_id"], x["override_id"] = cons.get(k), corr.get(k)
+    for p in problems:
+        for x in [*p.get("entries", []), *p.get("people", []), *(y for f in p["fixes"] for y in f["entries"])]:
+            x.setdefault("day", p.get("day"))
+            add_ids(x)
+    for finding in diagnosis:
+        for c in finding["culprits"]:
+            c["type"] = finding["type"]
+            add_ids(c)
+    return {"error": "no_solution", "diagnosis": diagnosis, "problems": problems,
+            "tight": [] if problems else explain_mod.tight_days(engine), "timed_out": timed_out and not problems}
+
+
+def _hide_failure_limits(detail: dict) -> None:
+    """Utenti limitati: i limiti di notti e giornate rivelerebbero le preferenze (v25.35)."""
+    for p in detail.get("problems", []):
+        for k in ("nights", "days_range"):
+            p.pop(k, None)
+        if p.get("rules"):
+            p["rules"] = list(dict.fromkeys("limits" if r in ("nights", "days") else r for r in p["rules"]))
 
 
 def db_session() -> Session:
@@ -994,13 +1042,15 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
         weekend_excess={eid: r["excess"] for eid, r in
                         _weekend_balance(db, year, month, worker_ids)[1].items()},
     )
-    result = engine.generate()
+    started = time.monotonic()
+    result = engine.generate(diagnose=False)   # v25.36: la spiegazione la dà _failure_detail
+    elapsed = time.monotonic() - started
     result.tail_source = tail_source if tail else None
     if not result.ok:
         # detail strutturato: la UI usa "diagnosis" per spiegare la causa
         # più probabile invece del solo "Nessuna soluzione trovata" (vedi
         # ShiftEngine._diagnose in engine.py) — richiesta utente 2026-09-25.
-        raise HTTPException(409, {"error": result.error or "no_solution", "diagnosis": result.diagnosis})
+        raise HTTPException(409, _failure_detail(db, engine, year, month, timed_out=elapsed >= 48))
 
     if trainees:
         trainee_mod.apply_trainees(result, trainees, constraints, year, month)
@@ -1058,6 +1108,10 @@ def generate_planning(payload: schemas.GenerateIn, request: Request):
             "jolly_relaxed": result.jolly_relaxed,
             "overrides_count": getattr(result, "overrides_count", 0),
         }, request)
+    except HTTPException as e:
+        if isinstance(e.detail, dict) and _is_limited(request):
+            _hide_failure_limits(e.detail)
+        raise
     finally:
         db.close()
 
