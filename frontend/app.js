@@ -6,7 +6,7 @@ const API = "/api";
 
 const I18N = {
   IT: {
-    app_title: "Gestione Sicurezza", app_sub: "Planning turni H24", btn_logout: "Esci",
+    app_title: "Gestione Sicurezza", app_sub: "Planning turni H24", btn_logout: "Esci", theme_light: "Tema chiaro", theme_dark: "Tema scuro",
     tab_staff: "Personale", tab_constraints: "Ferie & Vincoli", tab_planning: "Planning",
     staff_form_title: "Aggiungi / modifica dipendente",
     lbl_lastname: "Cognome", lbl_firstname: "Nome",
@@ -201,7 +201,7 @@ const I18N = {
     err_has_variations: "Questo mese ha delle variazioni (spostamenti, assenze, sostituzioni). Risalvarlo rigenererebbe tutto col motore: annulla prima le variazioni.",
   },
   FR: {
-    app_title: "Gestion Sécurité", app_sub: "Planning des équipes H24", btn_logout: "Déconnexion",
+    app_title: "Gestion Sécurité", app_sub: "Planning des équipes H24", btn_logout: "Déconnexion", theme_light: "Thème clair", theme_dark: "Thème sombre",
     tab_staff: "Personnel", tab_constraints: "Congés & Contraintes", tab_planning: "Planning",
     staff_form_title: "Ajouter / modifier un agent",
     lbl_lastname: "Nom", lbl_firstname: "Prénom",
@@ -448,6 +448,7 @@ function askConfirm(message) {
 }
 
 function applyI18n() {
+  updateThemeButton();
   document.querySelectorAll("[data-i18n]").forEach(el => {
     el.textContent = t(el.dataset.i18n);
   });
@@ -1729,10 +1730,8 @@ document.getElementById("btn-view-saved").addEventListener("click", async () => 
   }
 });
 
-// v25.14: elimina un planning salvato (solo ruolo completo; il server lo
-// rifiuta comunque agli utenti limitati).
+// v25.14: elimina un planning salvato (dalla v25.35 per tutti gli utenti).
 document.getElementById("btn-delete-saved").addEventListener("click", async () => {
-  if (LIMITED) return;
   const sel = document.getElementById("saved-select");
   const status = document.getElementById("saved-status");
   if (!sel.value) return;
@@ -2373,7 +2372,6 @@ async function loadCurrentUser() {
   LIMITED = info.role === "limitato";
   if (LIMITED) {
     document.getElementById("btn-toggle-advanced").classList.add("hidden");
-    document.getElementById("btn-delete-saved").classList.add("hidden");  // v25.14
     setAdvancedOpen(false);
   }
   const who = document.getElementById("current-user");
@@ -2381,6 +2379,24 @@ async function loadCurrentUser() {
   who.classList.remove("hidden");
   document.getElementById("btn-logout").classList.remove("hidden");
 }
+
+// v25.35: tema chiaro/scuro, scelta di ogni utente ricordata nel suo browser. Lo applica
+// subito lo script in <head> di index.html/login.html, qui si aggiorna solo il pulsante.
+function updateThemeButton() {
+  const light = document.documentElement.dataset.theme === "light";
+  const label = t(light ? "theme_dark" : "theme_light");
+  const btn = document.getElementById("btn-theme");
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+  btn.querySelector("use").setAttribute("href", light ? "#icon-moon" : "#icon-sun");
+}
+document.getElementById("btn-theme").addEventListener("click", () => {
+  const root = document.documentElement;
+  if (root.dataset.theme === "light") delete root.dataset.theme;
+  else root.dataset.theme = "light";
+  try { localStorage.setItem("planning_theme", root.dataset.theme || "dark"); } catch (e) {}
+  updateThemeButton();
+});
 
 document.getElementById("btn-logout").addEventListener("click", async () => {
   await fetch(API + "/auth/logout", { method: "POST" }).catch(() => {});

@@ -6,7 +6,8 @@
 <title>Gestione Sicurezza — Planning Turni</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=25.34">
+<script>try { if (localStorage.getItem("planning_theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}</script>
+<link rel="stylesheet" href="style.css?v=25.35">
 </head>
 <body>
 
@@ -137,11 +138,12 @@
         <span class="brand-title" data-i18n="app_title">Gestione Sicurezza</span>
         <span class="brand-sub" data-i18n="app_sub">Planning turni H24</span>
       </div>
-      <span class="version-tag" title="Versione applicazione">v25.34</span>
+      <span class="version-tag" title="Versione applicazione">v25.35</span>
     </div>
     <div class="topbar-right">
       <span id="current-user" class="current-user hidden"></span>
       <button type="button" id="btn-logout" class="btn ghost logout-btn hidden"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-logout"></use></svg><span data-i18n="btn_logout">Esci</span></button>
+      <button type="button" id="btn-theme" class="btn ghost theme-btn"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sun"></use></svg></button>
       <div class="lang-toggle">
         <button class="lang-btn active" data-lang="IT">IT</button>
         <button class="lang-btn" data-lang="FR">FR</button>
@@ -512,6 +514,6 @@
   </div>
 </div>
 
-<script src="app.js?v=25.34"></script>
+<script src="app.js?v=25.35"></script>
 </body>
 </html>

@@ -127,6 +127,14 @@ def _hide_prefs(row: dict) -> dict:
     return row
 
 
+def _hide_night_limits(result: dict, request: Request) -> dict:
+    """v25.35: i limiti di notti per persona rivelano le preferenze Giorno/Notte: agli utenti
+    limitati arrivano vuoti (la pagina non li mostra e non li usa)."""
+    if _is_limited(request):
+        result["night_targets"] = {}
+    return result
+
+
 def db_session() -> Session:
     return SessionLocal()
 
@@ -602,7 +610,7 @@ def list_variations(year: int, month: int):
 
 
 @app.post("/api/planning/variations/absence")
-def add_absence_variation(payload: schemas.AbsenceVariationIn):
+def add_absence_variation(payload: schemas.AbsenceVariationIn, request: Request):
     if payload.absence_type not in ABSENCE_TYPES:
         raise HTTPException(400, "Tipo di assenza non valido")
     if payload.day_to < payload.day_from:
@@ -642,7 +650,7 @@ def add_absence_variation(payload: schemas.AbsenceVariationIn):
             ))
             added += 1
         db.flush()
-        result = _after_variation_change(db, row)
+        result = _hide_night_limits(_after_variation_change(db, row), request)
         result["added"] = added
         return result
     finally:
@@ -650,7 +658,7 @@ def add_absence_variation(payload: schemas.AbsenceVariationIn):
 
 
 @app.post("/api/planning/variations/substitute")
-def add_substitution(payload: schemas.SubstitutionIn):
+def add_substitution(payload: schemas.SubstitutionIn, request: Request):
     db = db_session()
     try:
         row = _saved_row_or_404(db, payload.year, payload.month)
@@ -684,13 +692,13 @@ def add_substitution(payload: schemas.SubstitutionIn):
                 replaces_id=payload.replaces_id,
             ))
         db.flush()
-        return _after_variation_change(db, row)
+        return _hide_night_limits(_after_variation_change(db, row), request)
     finally:
         db.close()
 
 
 @app.post("/api/planning/variations/external")
-def add_external(payload: schemas.ExternalIn):
+def add_external(payload: schemas.ExternalIn, request: Request):
     """v25.9: un esterno dell'agenzia Boss copre il turno di un assente.
     Scelto solo a mano; il motore non lo usa mai."""
     db = db_session()
@@ -709,13 +717,13 @@ def add_external(payload: schemas.ExternalIn):
             replaces_id=payload.replaces_id,
         ))
         db.flush()
-        return _after_variation_change(db, row)
+        return _hide_night_limits(_after_variation_change(db, row), request)
     finally:
         db.close()
 
 
 @app.post("/api/planning/variations/move")
-def move_shift(payload: schemas.MoveIn):
+def move_shift(payload: schemas.MoveIn, request: Request):
     """v25.33: sposta un dipendente (Giornata/Notte/Riposo) in un giorno di un planning
     salvato. Nessun recupero maturato. Rimetterlo dov'era toglie lo spostamento."""
     if payload.assignment not in MOVE_SHIFTS:
@@ -747,7 +755,7 @@ def move_shift(payload: schemas.MoveIn):
                 employee_id=payload.employee_id, shift=payload.assignment,
             ))
         db.flush()
-        return _after_variation_change(db, row)
+        return _hide_night_limits(_after_variation_change(db, row), request)
     finally:
         db.close()
 
@@ -762,7 +770,7 @@ def _remove_variation(db: Session, v):
 
 
 @app.delete("/api/planning/variations/{variation_id}")
-def delete_variation(variation_id: int):
+def delete_variation(variation_id: int, request: Request):
     """Annulla una variazione. Annullare un'assenza annulla anche la
     sostituzione collegata (il collega torna di riposo)."""
     db = db_session()
@@ -780,7 +788,7 @@ def delete_variation(variation_id: int):
                 _remove_variation(db, cover)
         _remove_variation(db, v)
         db.flush()
-        return _after_variation_change(db, row)
+        return _hide_night_limits(_after_variation_change(db, row), request)
     finally:
         db.close()
 
@@ -1005,7 +1013,7 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
 
 
 @app.post("/api/planning/generate")
-def generate_planning(payload: schemas.GenerateIn):
+def generate_planning(payload: schemas.GenerateIn, request: Request):
     db = db_session()
     try:
         _, result = _generate_full(
@@ -1014,7 +1022,7 @@ def generate_planning(payload: schemas.GenerateIn):
             overtime_max_extra=payload.overtime_max_extra,
             chef_substitute_ids=payload.chef_substitute_ids,
         )
-        return {
+        return _hide_night_limits({
             "year": payload.year,
             "month": payload.month,
             "num_days": monthrange(payload.year, payload.month)[1],
@@ -1049,7 +1057,7 @@ def generate_planning(payload: schemas.GenerateIn):
             # numero di correzioni a mano del mese rispettate dal calcolo.
             "jolly_relaxed": result.jolly_relaxed,
             "overrides_count": getattr(result, "overrides_count", 0),
-        }
+        }, request)
     finally:
         db.close()
 
@@ -1341,7 +1349,7 @@ def list_saved_plannings():
 
 
 @app.get("/api/planning/saved/{year}/{month}")
-def get_saved_planning(year: int, month: int):
+def get_saved_planning(year: int, month: int, request: Request):
     db = db_session()
     try:
         row = (
@@ -1351,19 +1359,17 @@ def get_saved_planning(year: int, month: int):
         )
         if not row:
             raise HTTPException(404, "Nessun planning salvato per questo mese")
-        return _effective_saved(db, row)  # snapshot + variazioni (v25.8)
+        return _hide_night_limits(_effective_saved(db, row), request)  # snapshot + variazioni (v25.8)
     finally:
         db.close()
 
 
 @app.delete("/api/planning/saved/{year}/{month}")
-def delete_saved_planning(year: int, month: int, request: Request):
+def delete_saved_planning(year: int, month: int):
     """v25.14: elimina un planning salvato insieme a tutto ciò che nasce da
     quel salvataggio: variazioni, giorni di recupero maturati e le righe
     AUTOMATICHE dello storico Natale/Capodanno. Non tocca vincoli manuali,
-    righe "manuale" dello storico feste, né il motore. Solo ruolo completo."""
-    if _is_limited(request):
-        raise HTTPException(403, "Operazione non consentita per questo utente")
+    righe "manuale" dello storico feste, né il motore. Dalla v25.35 anche per gli utenti limitati."""
     db = db_session()
     try:
         row = db.query(models.SavedPlanning).filter_by(year=year, month=month).first()

@@ -32,6 +32,13 @@
   --overtime: #4CAF6A;   /* Straordinario — verde, per non confondersi col blu della Notte */
   --overtime-dim: #1F3327;
 
+  --on-amber: #1A1200;   /* testo sopra un fondo pieno ambra / blu / rosso */
+  --on-blue: #0D1A33;
+  --on-alert: #1A0A06;
+  --hl: #E8A33D;         /* evidenziatore del nome scelto */
+  --weekend-row: #171C24;
+  color-scheme: dark;
+
   --radius: 5px;
   --font-ui: "IBM Plex Sans", system-ui, sans-serif;
   --font-data: "IBM Plex Mono", ui-monospace, monospace;
@@ -43,6 +50,40 @@
   --print-font-size: 11px;
   --print-cell-pad-v: 3px;
   --print-cell-pad-h: 5px;
+}
+
+/* v25.35: tema chiaro, a scelta di ogni utente (data-theme su <html>, vedi updateThemeButton
+   in app.js). Stessi significati dei colori, più scuri per restare leggibili sul bianco. */
+:root[data-theme="light"] {
+  --bg: #EEF1F4;
+  --panel: #FFFFFF;
+  --panel-raised: #F3F5F8;
+  --border: #C6CDD6;
+  --border-soft: #DCE1E7;
+
+  --text: #1B222C;
+  --text-dim: #4F5A69;
+  --text-faint: #66707E;
+
+  --amber: #8F5600;
+  --amber-dim: #FBE9C6;
+  --blue: #2356BF;
+  --blue-dim: #DFE9FB;
+  --rest: #59626F;
+  --rest-dim: #E6E9ED;
+  --alert: #AE3F29;
+  --alert-dim: #FBE3DD;
+  --gold: #7A5E00;
+  --overtime: #1D733A;
+  --overtime-dim: #DDF1E3;
+  --boss: #6A3FB5;
+
+  --on-amber: #FFFFFF;
+  --on-blue: #FFFFFF;
+  --on-alert: #FFFFFF;
+  --hl: #FFD27A;
+  --weekend-row: #F0F2F5;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -110,6 +151,7 @@ body {
 .topbar-right { display: flex; align-items: center; gap: 10px; }
 .current-user { font-family: var(--font-data); font-size: 12px; color: var(--text-dim); }
 .logout-btn { padding: 7px 12px; font-size: 12px; }
+.theme-btn { padding: 7px 10px; }
 .current-user.hidden, .logout-btn.hidden { display: none; }
 @media print { .current-user, .logout-btn { display: none !important; } }
 
@@ -226,9 +268,9 @@ input:focus, select:focus, button:focus-visible {
   cursor: pointer;
 }
 .btn:hover { border-color: var(--text-faint); }
-.btn.primary { background: var(--amber); border-color: var(--amber); color: #1A1200; font-weight: 600; }
+.btn.primary { background: var(--amber); border-color: var(--amber); color: var(--on-amber); font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.08); }
-.btn.info { background: var(--blue); border-color: var(--blue); color: #0D1A33; font-weight: 600; }
+.btn.info { background: var(--blue); border-color: var(--blue); color: var(--on-blue); font-weight: 600; }
 .btn.danger { background: transparent; border-color: var(--alert); color: var(--alert); }
 .btn.ghost { background: transparent; }
 .btn.small { font-size: 12px; padding: 6px 12px; margin-top: 10px; }
@@ -392,9 +434,9 @@ table.planning td.col-notte { color: var(--blue); }
 table.planning td.col-riposo { color: var(--rest); }
 table.planning td.col-ferie, table.planning td.col-malattia { color: var(--alert); }
 table.planning td.col-chef { color: var(--gold); font-weight: 600; }
-table.planning tr.weekend td { background: #171C24; }
+table.planning tr.weekend td { background: var(--weekend-row); }
 mark.hl {
-  background: var(--amber);
+  background: var(--hl);
   color: #1A1200;
   padding: 1px 4px;
   border-radius: 3px;
@@ -589,7 +631,7 @@ mark.hl {
 .var-row-sub { border-left: 3px solid var(--overtime); }
 table.planning .var-moved { text-decoration: underline; text-decoration-color: var(--amber); text-underline-offset: 3px; }
 table.planning .var-abs { text-decoration: underline dashed; text-underline-offset: 3px; }
-table.planning .uncovered-badge { display: inline-block; padding: 0 4px; border-radius: 3px; background: var(--alert); color: #1A0A06; font-size: 10px; font-weight: 700; letter-spacing: .03em; }
+table.planning .uncovered-badge { display: inline-block; padding: 0 4px; border-radius: 3px; background: var(--alert); color: var(--on-alert); font-size: 10px; font-weight: 700; letter-spacing: .03em; }
 @media print { .variations-card { display: none !important; } }
 .variations-card.hidden, .candidates.hidden { display: none; }
 

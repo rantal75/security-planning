@@ -518,6 +518,16 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   (con 1 blocco 2,43-2,87; con 3 blocchi 1,0, scartato perché più pesante). Senza dati
   salvati modello identico a v25.32.
 
+- **v25.35** — (1) TEMA CHIARO: `data-theme="light"` su `<html>` (assente = scuro),
+  `localStorage.planning_theme`, applicato da uno script in `<head>` di `index.html` e `login.html`
+  prima del CSS; pulsante `#btn-theme` (`updateThemeButton()`, richiamata da `applyI18n`). Colori
+  solo come variabili in testa a `style.css`: per un colore nuovo dare il valore in TUTTI E DUE i
+  temi (testo su fondo pieno: `--on-amber`/`--on-blue`/`--on-alert`). La stampa non cambia.
+  (2) LIMITATI: `DELETE /api/planning/saved` permesso anche a loro (scelta dell'utente; prima 403), pulsante compreso.
+  (3) `_hide_night_limits()`: per i limitati `night_targets` arriva vuoto (rivelava Pref. Giorno/
+  Notte) in generate, saved e variazioni; se salvano loro, nello snapshot resta `{}` (nessuno lo
+  usa). Motore non toccato.
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su
