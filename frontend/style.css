@@ -585,7 +585,9 @@ mark.hl {
 .candidate-row.ok .cand-name .icon { color: var(--overtime); }
 .candidate-row.warn .cand-name .icon { color: var(--amber); }
 .var-row-abs { border-left: 3px solid var(--alert); }
+.var-row-move { border-left: 3px solid var(--amber); }
 .var-row-sub { border-left: 3px solid var(--overtime); }
+table.planning .var-moved { text-decoration: underline; text-decoration-color: var(--amber); text-underline-offset: 3px; }
 table.planning .var-abs { text-decoration: underline dashed; text-underline-offset: 3px; }
 table.planning .uncovered-badge { display: inline-block; padding: 0 4px; border-radius: 3px; background: var(--alert); color: #1A0A06; font-size: 10px; font-weight: 700; letter-spacing: .03em; }
 @media print { .variations-card { display: none !important; } }

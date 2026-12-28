@@ -145,6 +145,17 @@ CHEF_SUB_REWARD = 500          # per ogni giorno coperto
 CHEF_SUB_ADJOINT_BONUS = 40    # a parità, meglio l'Aggiunto
 CHEF_SUB_CONTINUITY = 20       # meglio la stessa persona per giorni consecutivi
 
+# --- Rotazione dei weekend (v25.33): chi negli ultimi 12 mesi ha lavorato più weekend della
+# media riceve un premio maggiore per ogni weekend libero, chi ne ha lavorati meno uno minore
+# (30 a testa di base). Solo pesi dell'obiettivo: non può rendere un mese impossibile.
+WEEKEND_BALANCE_STEP = 80      # punti per ogni weekend sopra/sotto la media
+WEEKEND_BALANCE_MAX = 180
+WEEKEND_BALANCE_MIN = -25      # il premio per un weekend libero resta sempre positivo
+# v25.34: chi ha la casella "Ok 2 blocchi da 3" (extra_block3) ED è sopra la media di almeno
+# questi weekend può avere fino a 2 blocchi da 3 giorni di lavoro invece di 1. Con un solo blocco il ritmo 2-2 ammette quasi sempre al massimo 2
+# weekend liberi al mese e la rotazione non può funzionare. Resta il divieto di 4 giorni di fila.
+WEEKEND_EXTRA_BLOCK3_FROM = 1.0
+
 ASSIGNABLE_TYPES = {"giorno", "notte", "riposo", "ferie", "malattia", "chef2", "recupero"}
 
 # --- Festività di fine anno (vedi nota v25.4 in testa al file) ---
@@ -243,7 +254,8 @@ class ShiftEngine:
                  allow_two_block3: bool = False, prefs_rule: bool = True,
                  allow_night4: bool = False,
                  prev_tail: Optional[dict[str, list[str]]] = None,
-                 chef_candidates: Optional[list[str]] = None):
+                 chef_candidates: Optional[list[str]] = None,
+                 weekend_excess: Optional[dict[str, float]] = None):
         """
         employees: lista di dict dipendente (id, first_name, last_name,
             pref_night, pref_day, pref_33, is_titular, is_adjoint, is_equipe,
@@ -279,6 +291,8 @@ class ShiftEngine:
             giorni di lavoro o di riposo di fila, niente giorno isolato, rientro dalle ferie)
             a cavallo dei due mesi. None = come prima. Se il mese non esce con questi
             vincoli, generate() allenta le regole a gradini (tail_level) fino a toglierle.
+        weekend_excess: {employee_id: weekend lavorati in più (+) o in meno (-) della media
+            negli ultimi 12 mesi} (v25.33, vedi weekends.py). None o vuoto = come prima.
         allow_night4: True ammette fino a 4 persone di notte. Non va passato a
             mano: lo attiva generate() da solo, solo a febbraio e solo se il
             mese è impossibile anche con i blocchi da 3 allentati.
@@ -297,6 +311,7 @@ class ShiftEngine:
         self.allow_night4 = allow_night4
         self.prev_tail = prev_tail
         self.chef_candidates = chef_candidates
+        self.weekend_excess = weekend_excess or {}
         # v25.30: niente giorno isolato (riposo o lavoro) anche per chi ha ferie/malattia nel mese;
         # diventa False solo se il mese non esce con la regola (gradino in generate).
         self.jolly_rhythm = True
@@ -389,7 +404,7 @@ class ShiftEngine:
             probe = ShiftEngine(self.employees, self.year, self.month, constraints, self.chef_present,
                                 overtime_ids=self.overtime_ids, overtime_max_extra=self.overtime_max_extra,
                                 holiday_history=self.holiday_history, prev_december=self.prev_december, prev_tail=self.prev_tail,
-                                chef_candidates=self.chef_candidates,
+                                chef_candidates=self.chef_candidates, weekend_excess=self.weekend_excess,
                                 holiday_rule=holiday_rule, prefs_rule=prefs_rule)
             return probe.generate(time_limit=time_limit, feasibility_only=True, diagnose=False).ok
 
@@ -761,7 +776,8 @@ class ShiftEngine:
                 # solo 56 calendari possibili per persona e la squadra non
                 # riesce a coprire tutti i giorni. In quel caso generate()
                 # riprova ammettendo un secondo blocco da 3.
-                if self.allow_two_block3:
+                if self.allow_two_block3 or (emp.get("extra_block3") and
+                                             self.weekend_excess.get(eid, 0) >= WEEKEND_EXTRA_BLOCK3_FROM):
                     model.Add(sum(b for _, b in is_block3) >= 1)
                     model.Add(sum(b for _, b in is_block3) <= 2)
                 else:
@@ -781,6 +797,11 @@ class ShiftEngine:
 
             # --- Weekend (Sez. 7), trattati come bonus morbido ---
             free_weekends = []
+            # v25.33: rotazione dei weekend sugli ultimi 12 mesi
+            wk_bonus = max(WEEKEND_BALANCE_MIN, min(WEEKEND_BALANCE_MAX, round(
+                self.weekend_excess.get(eid, 0) * WEEKEND_BALANCE_STEP)))
+            if emp.get("pref_weekend"):
+                wk_bonus = max(0, wk_bonus)   # la preferenza "3 weekend" non viene mai penalizzata
             # range(1, nd): il sabato può essere il penultimo giorno del mese
             # (domenica = ultimo giorno). Fino alla v25.6 era range(1, nd - 1)
             # e l'ultimo weekend dei mesi che finiscono di domenica veniva
@@ -794,7 +815,7 @@ class ShiftEngine:
                     model.Add(fw <= 1 - work[w, sun])
                     model.Add(fw >= (1 - work[w, sat]) + (1 - work[w, sun]) - 1)
                     free_weekends.append(fw)
-                    objective_terms.append(fw * 30)
+                    objective_terms.append(fw * (30 + wk_bonus))
 
                     # Venerdì preferibilmente Giorno, se il weekend è di riposo
                     if sat - 1 >= 1:

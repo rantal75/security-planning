@@ -6,7 +6,7 @@
 <title>Gestione Sicurezza — Planning Turni</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=25.32">
+<link rel="stylesheet" href="style.css?v=25.34">
 </head>
 <body>
 
@@ -137,7 +137,7 @@
         <span class="brand-title" data-i18n="app_title">Gestione Sicurezza</span>
         <span class="brand-sub" data-i18n="app_sub">Planning turni H24</span>
       </div>
-      <span class="version-tag" title="Versione applicazione">v25.32</span>
+      <span class="version-tag" title="Versione applicazione">v25.34</span>
     </div>
     <div class="topbar-right">
       <span id="current-user" class="current-user hidden"></span>
@@ -193,7 +193,9 @@
                 <label class="chip"><input type="checkbox" id="emp-pref-day"> <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sun"></use></svg><span data-i18n="lbl_pref_day">Pref. Giorno</span></label>
                 <label class="chip"><input type="checkbox" id="emp-pref-33"> <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-repeat"></use></svg><span data-i18n="lbl_pref_33">Pref. 3-3</span></label>
                 <label class="chip"><input type="checkbox" id="emp-pref-weekend"> <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-calendar"></use></svg><span data-i18n="lbl_pref_weekend">Pref. 3 weekend</span></label>
+                <label class="chip"><input type="checkbox" id="emp-extra-block3"> <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-plus-circle"></use></svg><span data-i18n="lbl_extra_block3">Ok 2 blocchi da 3</span></label>
               </div>
+              <p class="status-msg" data-i18n="extra_block3_hint"></p>
 
               <div class="field-row checks">
                 <label class="chip"><input type="checkbox" id="emp-titular"> <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-crown"></use></svg><span data-i18n="lbl_titular">Titolare</span></label>
@@ -250,7 +252,7 @@
             <select id="c-type">
               <option value="ferie" data-i18n="type_ferie">Ferie</option>
               <option value="malattia" data-i18n="type_malattia">Malattia</option>
-              <option value="riposo" data-i18n="type_riposo">Riposo forzato</option>
+              <option value="riposo" data-i18n="type_riposo">Riposo</option>
               <option value="giorno" data-i18n="type_giorno">Giornata (07-19)</option>
               <option value="notte" data-i18n="type_notte">Notte (19-07)</option>
               <option value="chef2" data-i18n="type_chef2">Sostituzione capo</option>
@@ -294,6 +296,14 @@
           <button type="submit" class="btn primary" data-i18n="btn_add">Aggiungi</button>
         </form>
         <div id="holiday-history" class="holiday-history"></div>
+      </div>
+
+      <!-- v25.33: rotazione dei weekend sugli ultimi 12 mesi -->
+      <div class="card">
+        <h2><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-calendar"></use></svg><span data-i18n="wkb_title">Weekend lavorati — rotazione</span></h2>
+        <p class="status-msg" data-i18n="wkb_hint"></p>
+        <p id="wkb-period" class="status-msg"></p>
+        <div id="wkb-list" class="cont-table-wrap"></div>
       </div>
     </section>
 
@@ -346,14 +356,36 @@
       </div>
 
       <div id="view-saved-banner" class="view-banner hidden">
-        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye"></use></svg><span data-i18n="viewing_saved_banner">Stai visionando un planning salvato: non viene ricalcolato, puoi solo aggiungere variazioni (assenze e sostituzioni).</span>
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye"></use></svg><span data-i18n="viewing_saved_banner">Stai visionando un planning salvato: non viene ricalcolato, puoi spostare turni e segnare assenze e sostituzioni qui sotto.</span>
         <button type="button" id="btn-exit-view" class="btn small"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-arrow-left"></use></svg><span data-i18n="btn_exit_view">Torna al planning corrente</span></button>
       </div>
 
       <!-- v25.8: variazioni manuali su un planning salvato (il motore non viene rilanciato) -->
       <div id="variations-card" class="card variations-card hidden">
-        <h2><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-users"></use></svg><span data-i18n="var_title">Variazioni: assenze e sostituzioni</span></h2>
+        <h2><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-users"></use></svg><span data-i18n="var_title">Modifica il planning salvato</span></h2>
         <p class="status-msg" data-i18n="var_hint">Il planning salvato non viene ricalcolato: i giorni che non tocchi restano come sono. Segna chi è assente, poi scegli chi lo sostituisce tra i colleghi di riposo. Ogni sostituzione matura un giorno di recupero.</p>
+        <h3 data-i18n="move_title">Sposta un turno</h3>
+        <p class="status-msg" data-i18n="move_hint"></p>
+        <form id="move-form" class="field-row wrap">
+          <label>
+            <span data-i18n="lbl_day">Giorno</span>
+            <select id="m-day"></select>
+          </label>
+          <label class="grow">
+            <span data-i18n="lbl_employee">Dipendente</span>
+            <select id="m-employee"></select>
+          </label>
+          <label class="grow">
+            <span data-i18n="lbl_move_to">Sposta in</span>
+            <select id="m-dest">
+              <option value="giorno" data-i18n="type_giorno">Giornata</option>
+              <option value="notte" data-i18n="type_notte">Notte</option>
+              <option value="riposo" data-i18n="type_riposo">Riposo</option>
+            </select>
+          </label>
+          <button type="submit" class="btn primary"><span data-i18n="btn_move">Sposta</span></button>
+        </form>
+        <h3 data-i18n="absence_title">Segna un'assenza</h3>
         <form id="variation-form" class="field-row wrap">
           <label class="grow">
             <span data-i18n="lbl_employee">Dipendente</span>
@@ -379,7 +411,7 @@
         <div id="variation-status" class="status-msg"></div>
         <h3><svg class="icon icon-alert" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-warning"></use></svg><span data-i18n="var_uncovered_title">Turni scoperti</span></h3>
         <div id="uncovered-list" class="uncovered-list"></div>
-        <h3 data-i18n="var_list_title">Variazioni inserite</h3>
+        <h3 data-i18n="var_list_title">Modifiche inserite</h3>
         <div id="variation-list" class="constraint-list"></div>
       </div>
 
@@ -429,7 +461,7 @@
             <span data-i18n="lbl_saved_month">Mese salvato</span>
             <select id="saved-select"></select>
           </label>
-          <button type="button" id="btn-view-saved" class="btn ghost"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye"></use></svg><span data-i18n="btn_view_saved">Visualizza</span></button>
+          <button type="button" id="btn-view-saved" class="btn ghost"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye"></use></svg><span data-i18n="btn_view_saved">Apri e modifica</span></button>
           <button type="button" id="btn-delete-saved" class="btn danger"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-x"></use></svg><span data-i18n="btn_delete_saved">Elimina</span></button>
         </div>
         <div id="saved-status" class="status-msg"></div>
@@ -480,6 +512,6 @@
   </div>
 </div>
 
-<script src="app.js?v=25.32"></script>
+<script src="app.js?v=25.34"></script>
 </body>
 </html>

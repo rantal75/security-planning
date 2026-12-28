@@ -58,6 +58,7 @@ class Employee(Base):
     pref_day = Column(Boolean, default=False)
     pref_33 = Column(Boolean, default=False)
     pref_weekend = Column(Boolean, default=False)  # v25.15: punta a 3 weekend liberi invece di 2
+    extra_block3 = Column(Boolean, default=False)  # v25.34: accetta un secondo blocco da 3 giorni di lavoro
 
     is_titular = Column(Boolean, default=False)
     is_adjoint = Column(Boolean, default=False)
@@ -81,6 +82,7 @@ class Employee(Base):
             "pref_day": self.pref_day,
             "pref_33": self.pref_33,
             "pref_weekend": bool(self.pref_weekend),
+            "extra_block3": bool(self.extra_block3),
             "is_titular": self.is_titular,
             "is_adjoint": self.is_adjoint,
             "is_equipe": self.is_equipe,
@@ -207,7 +209,11 @@ class PlanningVariation(Base):
     un giorno di recupero (vedi main.py, bilancio recuperi).
     kind="esterno" (v25.9): un esterno dell'agenzia Boss fa il turno
     `shift` al posto di `replaces_id`; `employee_id` = "BOSS:<replaces_id>"
-    (non è un dipendente: niente quote, recuperi o storico feste)."""
+    (non è un dipendente: niente quote, recuperi o storico feste).
+    kind="spostamento" (v25.33): `employee_id` quel giorno passa a `shift`
+    (giorno/notte/riposo). Se poi lo stesso giorno diventa assente o fa una
+    sostituzione, la riga cambia tipo e `moved_shift` ricorda lo
+    spostamento, che torna valido quando la variazione viene annullata."""
     __tablename__ = "planning_variations"
     __table_args__ = (UniqueConstraint("year", "month", "day", "employee_id", name="uq_variation_slot"),)
 
@@ -220,6 +226,7 @@ class PlanningVariation(Base):
     absence_type = Column(String, nullable=True)  # malattia/ferie (solo assenza)
     shift = Column(String, nullable=True)  # giorno/notte
     replaces_id = Column(String, nullable=True)  # solo sostituzione
+    moved_shift = Column(String, nullable=True)  # v25.33: spostamento sotto questa variazione
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     def to_dict(self):
@@ -233,6 +240,7 @@ class PlanningVariation(Base):
             "absence_type": self.absence_type,
             "shift": self.shift,
             "replaces_id": self.replaces_id,
+            "moved_shift": self.moved_shift,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 

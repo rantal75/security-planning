@@ -19,6 +19,7 @@ class EmployeeIn(BaseModel):
     pref_day: bool = False
     pref_33: bool = False
     pref_weekend: bool = False
+    extra_block3: bool = False  # v25.34
     is_titular: bool = False
     is_adjoint: bool = False
     is_equipe: bool = False
@@ -117,6 +118,15 @@ class ExternalIn(BaseModel):
     month: int = Field(ge=1, le=12)
     day: int = Field(ge=1, le=31)
     replaces_id: str
+
+
+class MoveIn(BaseModel):
+    """v25.33: sposta un dipendente in un altro turno su un planning salvato."""
+    year: int
+    month: int = Field(ge=1, le=12)
+    day: int = Field(ge=1, le=31)
+    employee_id: str
+    assignment: str  # giorno/notte/riposo
 
 
 class SavePlanningIn(BaseModel):

@@ -487,6 +487,37 @@ SEMPRE e insieme questi tre punti (mai uno solo):
   `with_team` sempre pieno, `over_max` +1 solo a settembre, regole personali
   rispettate (verificatore indipendente).
 
+- **v25.33** — (1) ROTAZIONE WEEKEND: `backend/weekends.py` (puro) conta dai planning
+  SALVATI (giorni effettivi) dei 12 mesi prima weekend lavorati/liberi e `excess` =
+  scarto dalla media in proporzione ai weekend disponibili. `GET /api/weekends/balance`,
+  riquadro `#wkb-list`. Motore (additivo): `weekend_excess` cambia solo il peso di `fw`
+  (30 + `excess` x `WEEKEND_BALANCE_STEP`=80, limiti -25/+180; mai negativo per
+  `pref_weekend`). Senza dati salvati modello IDENTICO a v25.32 (protobuf, 72 casi).
+  LIMITE misurato enumerando i calendari 2027: il ritmo 2-2 con un blocco da 3 ammette
+  al massimo 2 weekend liberi in quasi tutti i mesi, quindi la rotazione decide solo chi
+  ne ha 1 invece di 2 (prova: 1,67-1,83 liberi sopra media contro 1,4-1,6 sotto); in una
+  catena di 6 mesi lo scarto massimo resta circa uguale (3,55 -> 2,86, senza rotazione
+  3,72). Per andare oltre bisognerebbe allentare il ritmo: decisione dell'utente.
+  (2) SPOSTAMENTI su un salvato: variazione `kind="spostamento"`, `POST
+  /api/planning/variations/move`, nessun recupero; rimettere la persona dov'era toglie la
+  riga. Se poi quel giorno è assente o sostituisce, la riga cambia tipo e `moved_shift`
+  (colonna nuova, migrazione automatica) ricorda lo spostamento, ripristinato da
+  `_remove_variation`. Straordinario spostato a riposo: tolto da `overtime_days` e dal
+  recupero (`_cancelled_overtime`). Frontend `#move-form`, `moveWarnings()` (regole +
+  copertura minima 2 + capo); `#saved-select` propone il mese in corso.
+  (3) `type_riposo` = "Riposo"/"Repos" (valore `riposo` invariato).
+
+- **v25.34** — Secondo blocco da 3 per chi è sopra la media dei weekend (scelta
+  dell'utente dopo simulazione), SOLO se la persona ha `employees.extra_block3`
+  (casella `#emp-extra-block3`, default spenta, nascosta ai limitati: "non tutti
+  amano fare 3 giorni di lavoro"): in `engine.py`, con `weekend_excess >=
+  WEEKEND_EXTRA_BLOCK3_FROM` (1.0, stessa soglia dell'arancione in `#wkb-list`) i blocchi
+  da 3 sono 1-2 invece di esattamente 1, solo per quella persona. Allarga le soluzioni,
+  quindi non può rendere impossibile un mese. `_diagnose` riceve `weekend_excess`.
+  Simulazione gen-giu 2027 (ferie inventate, 2 prove, casella attiva per tutti): scarto massimo da 3,55 a 1,55-1,72
+  (con 1 blocco 2,43-2,87; con 3 blocchi 1,0, scartato perché più pesante). Senza dati
+  salvati modello identico a v25.32.
+
 ## Repository Git
 
 Il progetto è versionato con Git e pubblicato su

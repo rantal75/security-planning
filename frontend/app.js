@@ -38,7 +38,8 @@ const I18N = {
     new_agent_hint: "Nel suo primo mese il nuovo agente lavora in più rispetto alla squadra e viene messo su turni dove con lui ci sono almeno 3 persone (quindi almeno 2 colleghi). Dal mese dopo è un agente normale.",
     new_badge: "Nuovo agente dal {m}",
     trainee_note: "Nuovo agente {name}: {k} turni su {n} con almeno 3 persone (lui compreso).",
-    lbl_pref_night: "Pref. Notte", lbl_pref_day: "Pref. Giorno", lbl_pref_33: "Pref. 3-3", lbl_pref_weekend: "Pref. 3 weekend",
+    lbl_pref_night: "Pref. Notte", lbl_pref_day: "Pref. Giorno", lbl_pref_33: "Pref. 3-3", lbl_pref_weekend: "Pref. 3 weekend", lbl_extra_block3: "Ok 2 blocchi da 3",
+    extra_block3_hint: "Ok 2 blocchi da 3: la persona accetta di lavorare 3 giorni di fila due volte nel mese invece di una, per recuperare weekend liberi. Vale solo nei mesi in cui ha lavorato almeno 1 weekend più della media.",
     lbl_titular: "Titolare", lbl_adjoint: "Aggiunto", lbl_equipe: "Capo squadra (SSIAP 2)", lbl_temp: "Temporaneo",
     lbl_weight: "Peso gerarchico personalizzato (opzionale)",
     btn_save: "Salva dipendente", btn_new: "Nuovo",
@@ -47,7 +48,7 @@ const I18N = {
     staff_list_title: "Squadra",
     constraints_title: "Ferie, malattie e vincoli manuali",
     lbl_from: "Dal giorno", lbl_to: "Al giorno", lbl_employee: "Dipendente", lbl_type: "Tipo",
-    type_ferie: "Ferie", type_malattia: "Malattia", type_riposo: "Riposo forzato", type_chef2: "Sostituzione capo",
+    type_ferie: "Ferie", type_malattia: "Malattia", type_riposo: "Riposo", type_chef2: "Sostituzione capo",
     type_giorno: "Giornata (07-19)", type_notte: "Notte (19-07)",
     type_recupero: "Recupero straordinario",
     btn_add: "Aggiungi", btn_reset_constraints: "Azzera vincoli del mese",
@@ -89,11 +90,11 @@ const I18N = {
     planning_saved_ok: "Planning salvato.",
     planning_save_error: "Errore durante il salvataggio del planning.",
     confirm_overwrite_saved: "Questo mese è già stato salvato in precedenza. Vuoi sovrascrivere il planning salvato con quello attuale?",
-    viewing_saved_banner: "Stai visionando un planning salvato: non viene ricalcolato, puoi solo aggiungere variazioni (assenze e sostituzioni).",
+    viewing_saved_banner: "Stai visionando un planning salvato: non viene ricalcolato, puoi spostare turni e segnare assenze e sostituzioni qui sotto.",
     btn_exit_view: "Torna al planning corrente",
     saved_title: "Planning salvati",
     lbl_saved_month: "Mese salvato",
-    btn_view_saved: "Visualizza",
+    btn_view_saved: "Apri e modifica",
     btn_delete_saved: "Elimina",
     btn_order_open: "Cambia ordine", btn_order_close: "Chiudi ordine",
     order_hint: "Usa le frecce per spostare i dipendenti. L'ordine vale in tutti i menu, nel planning e nell'Excel.",
@@ -125,14 +126,14 @@ const I18N = {
     overtime_used_ok: "Planning generato con {n} giorno/i di straordinario.",
     diag_intro: "Causa probabile:",
     diag_chef2: "la sostituzione del capo per {name} il giorno {day} è in conflitto con le regole di sicurezza (es. impossibile lavorare Giornata il giorno subito dopo una Notte, o copertura insufficiente quel giorno).",
-    diag_riposo: "il riposo forzato per {name} il giorno {day} è in conflitto con le altre regole del mese (es. nessun giorno di riposo isolato, massimo 4 giorni di riposo consecutivi).",
+    diag_riposo: "il riposo per {name} il giorno {day} è in conflitto con le altre regole del mese (es. nessun giorno di riposo isolato, massimo 4 giorni di riposo consecutivi).",
     diag_recupero: "il giorno di recupero per {name} il giorno {day} è in conflitto con le altre regole del mese.",
     diag_giorno: "la Giornata imposta a {name} il giorno {day} è in conflitto con le altre regole del mese (es. Giornata subito dopo una Notte, troppi giorni di lavoro consecutivi o copertura insufficiente).",
     diag_notte: "la Notte imposta a {name} il giorno {day} è in conflitto con le altre regole del mese (es. mancato riposo dopo il blocco di notti, troppi giorni di lavoro consecutivi o copertura insufficiente).",
     diag_category_giorno: "una o più Giornate imposte sono in conflitto tra loro o con le altre regole del mese.",
     diag_category_notte: "una o più Notti imposte sono in conflitto tra loro o con le altre regole del mese.",
     diag_category_chef2: "una o più sostituzioni del capo sono in conflitto tra loro o con le regole di sicurezza.",
-    diag_category_riposo: "uno o più riposi forzati sono in conflitto tra loro o con le altre regole del mese.",
+    diag_category_riposo: "uno o più riposi sono in conflitto tra loro o con le altre regole del mese.",
     diag_category_recupero: "uno o più giorni di recupero sono in conflitto tra loro o con le altre regole del mese.",
     diag_category_preferenze: "i limiti su notti e giornate (Pref. Notte 8–10 notti, Pref. Giorno 8–10 Giornate, senza preferenza 3–7 notti, e almeno 4 Giornate dal lunedì al venerdì per tutti) non sono compatibili con questo mese: ci sono troppe persone con la stessa preferenza, oppure troppe assenze.",
     diag_category_festivita: "la regola Natale/Capodanno (chi lavora una festa non lavora l'altra): con le ferie e le assenze di fine anno non ci sono abbastanza persone per coprire entrambe le feste con gruppi separati.",
@@ -155,12 +156,28 @@ const I18N = {
     boss_row: "{day} — BOSS (esterno) copre {absent} ({shift})",
     boss_replace: "Sostituisci con collega",
     boss_replace_confirm: "{name} farà {shift} il giorno {day} al posto dell'esterno Boss (assente: {absent}) e maturerà un giorno di recupero. Confermi?",
+    // v25.33 — spostamenti su un planning salvato, rotazione weekend
+    move_title: "Sposta un turno",
+    move_hint: "Cambia il turno di una persona in un giorno di questo planning. Per uno scambio fai due spostamenti: prima chi entra nel turno, poi chi esce. Non matura recupero: se copri un assente usa \"Segna assenza\" qui sotto.",
+    btn_move: "Sposta",
+    absence_title: "Segna un'assenza",
+    move_done: "Modifica salvata.",
+    move_none: "Niente da cambiare: è già in quel turno.",
+    move_row: "{day} — {name} spostato: {shift}",
+    warn_low_cover: "In quel turno resterebbero meno di 2 persone.",
+    warn_chef_left: "Quel giorno sostituisce il capo: la colonna Capo resterebbe vuota.",
+    err_is_absent: "Quel giorno il dipendente è assente o non è nel planning: non si può spostare.",
+    wkb_title: "Weekend lavorati — rotazione",
+    wkb_hint: "Conta i weekend degli ultimi 12 mesi dai planning salvati, modifiche comprese. Lavorato = turno di sabato o domenica; quelli in ferie o malattia non contano. Chi è sopra la media ha la precedenza per i weekend liberi del mese da generare. Chi è sopra di almeno 1 weekend (in arancione) e ha la casella \"Ok 2 blocchi da 3\" nella scheda Personale può lavorare 3 giorni di fila due volte nel mese, per arrivare anche a 3 weekend liberi. È una preferenza, non un obbligo.",
+    wkb_period: "Per generare {month}. Mesi salvati usati: {months}.",
+    wkb_empty: "Nessun planning salvato nei 12 mesi prima di {month}: la rotazione parte quando ne salvi uno.",
+    wkb_col_worked: "Lavorati", wkb_col_free: "Liberi", wkb_col_diff: "Rispetto alla media",
     // v25.8 — variazioni su un planning salvato
-    var_title: "Variazioni: assenze e sostituzioni",
+    var_title: "Modifica il planning salvato",
     var_hint: "Il planning salvato non viene ricalcolato: i giorni che non tocchi restano come sono. Segna chi è assente, poi scegli chi lo sostituisce tra i colleghi di riposo. Ogni sostituzione matura un giorno di recupero.",
     btn_mark_absent: "Segna assenza",
     var_uncovered_title: "Turni scoperti",
-    var_list_title: "Variazioni inserite",
+    var_list_title: "Modifiche inserite",
     var_no_uncovered: "Nessun turno scoperto.",
     var_no_variations: "Nessuna variazione per questo mese.",
     var_uncovered_badge: "SCOPERTO",
@@ -181,7 +198,7 @@ const I18N = {
     err_not_uncovered: "Questo turno è già coperto.",
     err_not_resting: "Il collega scelto non è più di riposo quel giorno.",
     err_day_out_of_month: "Il giorno è fuori dal mese.",
-    err_has_variations: "Questo mese ha delle variazioni (assenze/sostituzioni). Risalvarlo rigenererebbe tutto col motore: annulla prima le variazioni.",
+    err_has_variations: "Questo mese ha delle variazioni (spostamenti, assenze, sostituzioni). Risalvarlo rigenererebbe tutto col motore: annulla prima le variazioni.",
   },
   FR: {
     app_title: "Gestion Sécurité", app_sub: "Planning des équipes H24", btn_logout: "Déconnexion",
@@ -216,7 +233,8 @@ const I18N = {
     new_agent_hint: "Pendant son premier mois le nouvel agent s'ajoute à l'équipe et est placé sur des postes où, avec lui, il y a au moins 3 personnes (donc au moins 2 collègues). Dès le mois suivant c'est un agent normal.",
     new_badge: "Nouvel agent depuis {m}",
     trainee_note: "Nouvel agent {name} : {k} postes sur {n} avec au moins 3 personnes (lui compris).",
-    lbl_pref_night: "Préf. Nuit", lbl_pref_day: "Préf. Jour", lbl_pref_33: "Préf. 3-3", lbl_pref_weekend: "Préf. 3 week-ends",
+    lbl_pref_night: "Préf. Nuit", lbl_pref_day: "Préf. Jour", lbl_pref_33: "Préf. 3-3", lbl_pref_weekend: "Préf. 3 week-ends", lbl_extra_block3: "Ok 2 blocs de 3",
+    extra_block3_hint: "Ok 2 blocs de 3 : la personne accepte de travailler 3 jours de suite deux fois dans le mois au lieu d'une, pour récupérer des week-ends libres. Valable seulement les mois où elle a travaillé au moins 1 week-end de plus que la moyenne.",
     lbl_titular: "Titulaire", lbl_adjoint: "Adjoint", lbl_equipe: "Chef d'équipe (SSIAP 2)", lbl_temp: "Temporaire",
     lbl_weight: "Poids hiérarchique personnalisé (optionnel)",
     btn_save: "Enregistrer", btn_new: "Nouveau",
@@ -225,7 +243,7 @@ const I18N = {
     staff_list_title: "Équipe",
     constraints_title: "Congés, maladies et contraintes manuelles",
     lbl_from: "Du jour", lbl_to: "Au jour", lbl_employee: "Agent", lbl_type: "Type",
-    type_ferie: "Congés", type_malattia: "Maladie", type_riposo: "Repos forcé", type_chef2: "Remplacement chef",
+    type_ferie: "Congés", type_malattia: "Maladie", type_riposo: "Repos", type_chef2: "Remplacement chef",
     type_giorno: "Journée (07-19)", type_notte: "Nuit (19-07)",
     type_recupero: "Récupération heures sup.",
     btn_add: "Ajouter", btn_reset_constraints: "Réinitialiser les contraintes du mois",
@@ -267,11 +285,11 @@ const I18N = {
     planning_saved_ok: "Planning enregistré.",
     planning_save_error: "Erreur lors de l'enregistrement du planning.",
     confirm_overwrite_saved: "Ce mois a déjà été enregistré. Voulez-vous écraser le planning enregistré avec celui-ci ?",
-    viewing_saved_banner: "Vous consultez un planning enregistré : il n'est pas recalculé, vous pouvez seulement ajouter des modifications (absences et remplacements).",
+    viewing_saved_banner: "Vous consultez un planning enregistré : il n'est pas recalculé, vous pouvez déplacer des postes et saisir absences et remplacements ci-dessous.",
     btn_exit_view: "Revenir au planning en cours",
     saved_title: "Plannings enregistrés",
     lbl_saved_month: "Mois enregistré",
-    btn_view_saved: "Afficher",
+    btn_view_saved: "Ouvrir et modifier",
     btn_delete_saved: "Supprimer",
     btn_order_open: "Changer l'ordre", btn_order_close: "Fermer l'ordre",
     order_hint: "Utilisez les flèches pour déplacer les employés. L'ordre vaut dans tous les menus, dans le planning et dans l'Excel.",
@@ -303,14 +321,14 @@ const I18N = {
     overtime_used_ok: "Planning généré avec {n} jour(s) d'heures sup.",
     diag_intro: "Cause probable :",
     diag_chef2: "le remplacement du chef pour {name} le jour {day} est en conflit avec les règles de sécurité (ex. impossible de faire une Journée le lendemain d'une Nuit, ou couverture insuffisante ce jour-là).",
-    diag_riposo: "le repos forcé pour {name} le jour {day} est en conflit avec les autres règles du mois (ex. pas de jour de repos isolé, maximum 4 jours de repos consécutifs).",
+    diag_riposo: "le repos pour {name} le jour {day} est en conflit avec les autres règles du mois (ex. pas de jour de repos isolé, maximum 4 jours de repos consécutifs).",
     diag_recupero: "le jour de récupération pour {name} le jour {day} est en conflit avec les autres règles du mois.",
     diag_giorno: "la Journée imposée à {name} le jour {day} est en conflit avec les autres règles du mois (ex. Journée le lendemain d'une Nuit, trop de jours de travail consécutifs ou couverture insuffisante).",
     diag_notte: "la Nuit imposée à {name} le jour {day} est en conflit avec les autres règles du mois (ex. repos manquant après le bloc de nuits, trop de jours de travail consécutifs ou couverture insuffisante).",
     diag_category_giorno: "une ou plusieurs Journées imposées sont en conflit entre elles ou avec les autres règles du mois.",
     diag_category_notte: "une ou plusieurs Nuits imposées sont en conflit entre elles ou avec les autres règles du mois.",
     diag_category_chef2: "un ou plusieurs remplacements du chef sont en conflit entre eux ou avec les règles de sécurité.",
-    diag_category_riposo: "un ou plusieurs repos forcés sont en conflit entre eux ou avec les autres règles du mois.",
+    diag_category_riposo: "un ou plusieurs repos sont en conflit entre eux ou avec les autres règles du mois.",
     diag_category_recupero: "un ou plusieurs jours de récupération sont en conflit entre eux ou avec les autres règles du mois.",
     diag_category_preferenze: "les limites sur nuits et journées (Préf. Nuit 8–10 nuits, Préf. Jour 8–10 journées, sans préférence 3–7 nuits, et au moins 4 journées du lundi au vendredi pour tous) ne sont pas compatibles avec ce mois : trop de personnes avec la même préférence, ou trop d'absences.",
     diag_category_festivita: "la règle Noël/Nouvel An (qui travaille une fête ne travaille pas l'autre) : avec les congés et absences de fin d'année, il n'y a pas assez d'agents pour couvrir les deux fêtes avec des groupes séparés.",
@@ -333,8 +351,24 @@ const I18N = {
     boss_row: "{day} — BOSS (intérimaire) remplace {absent} ({shift})",
     boss_replace: "Remplacer par un collègue",
     boss_replace_confirm: "{name} fera {shift} le {day} à la place de l'intérimaire Boss (absent : {absent}) et gagnera un jour de récupération. Confirmer ?",
+    // v25.33
+    move_title: "Déplacer un poste",
+    move_hint: "Change le poste d'une personne un jour de ce planning. Pour un échange, faites deux déplacements : d'abord celui qui entre dans le poste, puis celui qui en sort. Pas de récupération : pour couvrir un absent, utilisez \"Marquer l'absence\" ci-dessous.",
+    btn_move: "Déplacer",
+    absence_title: "Marquer une absence",
+    move_done: "Modification enregistrée.",
+    move_none: "Rien à changer : l'agent est déjà à ce poste.",
+    move_row: "{day} — {name} déplacé : {shift}",
+    warn_low_cover: "Il resterait moins de 2 personnes à ce poste.",
+    warn_chef_left: "Ce jour-là il remplace le chef : la colonne Chef resterait vide.",
+    err_is_absent: "Ce jour-là l'agent est absent ou n'est pas dans le planning : déplacement impossible.",
+    wkb_title: "Week-ends travaillés — rotation",
+    wkb_hint: "Compte les week-ends des 12 derniers mois à partir des plannings enregistrés, modifications comprises. Travaillé = poste le samedi ou le dimanche ; ceux en congés ou maladie ne comptent pas. Ceux au-dessus de la moyenne sont prioritaires pour les week-ends libres du mois à générer. Ceux qui dépassent d'au moins 1 week-end (en orange) et ont la case \"Ok 2 blocs de 3\" dans l'onglet Personnel peuvent travailler 3 jours de suite deux fois dans le mois, pour atteindre jusqu'à 3 week-ends libres. C'est une préférence, pas une obligation.",
+    wkb_period: "Pour générer {month}. Mois enregistrés utilisés : {months}.",
+    wkb_empty: "Aucun planning enregistré dans les 12 mois avant {month} : la rotation démarre dès que vous en enregistrez un.",
+    wkb_col_worked: "Travaillés", wkb_col_free: "Libres", wkb_col_diff: "Par rapport à la moyenne",
     // v25.8 — modifications d'un planning enregistré
-    var_title: "Modifications : absences et remplacements",
+    var_title: "Modifier le planning enregistré",
     var_hint: "Le planning enregistré n'est pas recalculé : les jours non modifiés restent tels quels. Indiquez qui est absent, puis choisissez qui le remplace parmi les collègues au repos. Chaque remplacement donne droit à un jour de récupération.",
     btn_mark_absent: "Marquer l'absence",
     var_uncovered_title: "Postes non couverts",
@@ -359,7 +393,7 @@ const I18N = {
     err_not_uncovered: "Ce poste est déjà couvert.",
     err_not_resting: "Le collègue choisi n'est plus au repos ce jour-là.",
     err_day_out_of_month: "Le jour est en dehors du mois.",
-    err_has_variations: "Ce mois a des modifications (absences/remplacements). L'enregistrer à nouveau recalculerait tout : annulez d'abord les modifications.",
+    err_has_variations: "Ce mois a des modifications (déplacements, absences, remplacements). L'enregistrer à nouveau recalculerait tout : annulez d'abord les modifications.",
   },
 };
 
@@ -445,6 +479,7 @@ document.querySelectorAll(".lang-btn").forEach(btn => {
     if (VIEWING_SAVED) renderVariations();
     loadRecoveryBalances();
     loadHolidayHistory();
+    loadWeekendBalance();
     loadConstraints();
   });
 });
@@ -512,6 +547,7 @@ function renderEmployeeList() {
     else if (e.pref_day) { icons.push(icon("sun")); roleLabels.push(t("lbl_pref_day")); }
     if (e.pref_33) { icons.push(icon("repeat")); roleLabels.push(t("lbl_pref_33")); }
     if (e.pref_weekend) { icons.push(icon("calendar")); roleLabels.push(t("lbl_pref_weekend")); }
+    if (e.extra_block3) { icons.push(icon("plus-circle")); roleLabels.push(t("lbl_extra_block3")); }  // v25.34
     // v25.12: utenti "limitati" vedono solo il nome (niente icone né descrizione)
     if (LIMITED) { icons.length = 0; roleLabels.length = 0; }
     if (e.new_from) { icons.unshift(icon("user-plus")); roleLabels.unshift(t("new_badge").replace("{m}", e.new_from)); }  // v25.25
@@ -559,6 +595,7 @@ function fillEmployeeForm(e) {
   document.getElementById("emp-pref-day").checked = e.pref_day;
   document.getElementById("emp-pref-33").checked = e.pref_33;
   document.getElementById("emp-pref-weekend").checked = !!e.pref_weekend;
+  document.getElementById("emp-extra-block3").checked = !!e.extra_block3;
   document.getElementById("emp-titular").checked = e.is_titular;
   document.getElementById("emp-adjoint").checked = e.is_adjoint;
   document.getElementById("emp-equipe").checked = e.is_equipe;
@@ -569,7 +606,7 @@ function fillEmployeeForm(e) {
   syncNewAgentFields();
   // Apri automaticamente le opzioni avanzate se il dipendente ne ha già
   // impostata almeno una, così modificandolo non "sparisce" nulla.
-  const hasAdvanced = e.pref_night || e.pref_day || e.pref_33 || e.pref_weekend || e.is_titular
+  const hasAdvanced = e.pref_night || e.pref_day || e.pref_33 || e.pref_weekend || e.extra_block3 || e.is_titular
     || e.is_adjoint || e.is_equipe || e.is_temp || e.custom_weight != null;
   setAdvancedOpen(hasAdvanced);
 }
@@ -603,6 +640,7 @@ document.getElementById("employee-form").addEventListener("submit", async (ev) =
     pref_day: document.getElementById("emp-pref-day").checked,
     pref_33: document.getElementById("emp-pref-33").checked,
     pref_weekend: document.getElementById("emp-pref-weekend").checked,
+    extra_block3: document.getElementById("emp-extra-block3").checked,
     is_titular: document.getElementById("emp-titular").checked,
     is_adjoint: document.getElementById("emp-adjoint").checked,
     is_equipe: document.getElementById("emp-equipe").checked,
@@ -964,6 +1002,31 @@ async function loadHolidayHistory() {
   });
 }
 
+// v25.33: weekend lavorati negli ultimi 12 mesi (dai planning salvati), per il
+// mese scelto nella tab Planning. Lo stesso conto entra nel motore.
+async function loadWeekendBalance() {
+  const { year, month } = currentPeriod();
+  const data = await api(`/weekends/balance?year=${year}&month=${month}`);
+  const now = currentPeriod();
+  if (now.year !== year || now.month !== month) return;  // mese cambiato nel frattempo
+  const period = document.getElementById("wkb-period");
+  const el = document.getElementById("wkb-list");
+  if (data.months.length === 0) {
+    period.textContent = t("wkb_empty").replace("{month}", monthLabel(year, month));
+    el.innerHTML = "";
+    return;
+  }
+  period.textContent = t("wkb_period").replace("{month}", monthLabel(year, month))
+    .replace("{months}", data.months.map(m => monthLabel(m.year, m.month)).join(", "));
+  const num = new Intl.NumberFormat(LANG === "FR" ? "fr-FR" : "it-IT",
+    { maximumFractionDigits: 1, signDisplay: "exceptZero" });
+  el.innerHTML = `<table class="cont-table"><thead><tr><th>${t("lbl_employee")}</th><th>${t("wkb_col_worked")}</th>
+    <th>${t("wkb_col_free")}</th><th>${t("wkb_col_diff")}</th></tr></thead><tbody>`
+    + data.rows.slice().sort((a, b) => b.excess - a.excess).map(r =>
+      `<tr class="${r.excess >= 1 ? "cont-warn" : ""}"><td>${employeeName(r.employee_id)}</td><td>${r.worked}</td><td>${r.free}</td><td>${num.format(r.excess)}</td></tr>`).join("")
+    + "</tbody></table>";
+}
+
 document.getElementById("holiday-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const payload = {
@@ -1039,8 +1102,8 @@ function populateMonthYear() {
   }
 }
 
-document.getElementById("p-month").addEventListener("change", () => { loadConstraints(); loadOverrides(); });
-document.getElementById("p-year").addEventListener("change", () => { loadConstraints(); loadOverrides(); });
+document.getElementById("p-month").addEventListener("change", () => { loadConstraints(); loadOverrides(); loadWeekendBalance(); });
+document.getElementById("p-year").addEventListener("change", () => { loadConstraints(); loadOverrides(); loadWeekendBalance(); });
 
 // ---------------------------------------------------------------
 // Generazione planning
@@ -1375,9 +1438,13 @@ function renderPlanningTable() {
 
   // v25.8: variazioni di un mese salvato — assenti segnati, turni scoperti.
   const varAbsent = new Set();
+  const varMoved = new Set();
   const uncoveredByDay = {};
   if (VIEWING_SAVED) {
-    (LAST_RESULT.variations || []).forEach(v => { if (v.kind === "assenza") varAbsent.add(`${v.day}|${v.employee_id}`); });
+    (LAST_RESULT.variations || []).forEach(v => {
+      if (v.kind === "assenza") varAbsent.add(`${v.day}|${v.employee_id}`);
+      if (v.kind === "spostamento") varMoved.add(`${v.day}|${v.employee_id}`);  // v25.33
+    });
     (LAST_RESULT.uncovered || []).forEach(u => { (uncoveredByDay[u.day] ||= []).push(u); });
   }
 
@@ -1396,6 +1463,7 @@ function renderPlanningTable() {
         if (highlight && s === shortName(highlight)) s = `<mark class="hl">${s}</mark>`;
         if (otToday.has(id)) s = `<span class="ot-name" title="${t("overtime_panel_title")}">${s}</span>`;
         if (varAbsent.has(`${d}|${id}`)) s = `<span class="var-abs" title="${t("var_title")}">${s}</span>`;
+        if (varMoved.has(`${d}|${id}`)) s = `<span class="var-moved" title="${t("move_title")}">${s}</span>`;
         if (isBoss(id)) s = `<span class="boss-name" title="${t("boss_name")}">${s}</span>`;
         return s;
       })
@@ -1548,9 +1616,14 @@ async function loadSavedList() {
   const rows = await api("/planning/saved"); // [{year, month, num_days, chef_present, saved_at}]
   const sel = document.getElementById("saved-select");
   const emptyEl = document.getElementById("saved-empty");
+  const chosen = sel.value;
   sel.innerHTML = rows.map(r =>
     `<option value="${r.year}-${r.month}">${monthLabel(r.year, r.month)} — ${formatSavedAt(r.saved_at)}</option>`
   ).join("");
+  // v25.33: proposto il mese in corso (se salvato); poi resta la scelta fatta.
+  const today = new Date();
+  const wanted = chosen || `${today.getFullYear()}-${today.getMonth() + 1}`;
+  if (rows.some(r => `${r.year}-${r.month}` === wanted)) sel.value = wanted;
   emptyEl.style.display = rows.length ? "none" : "";
   sel.style.display = rows.length ? "" : "none";
   document.getElementById("btn-view-saved").disabled = rows.length === 0;
@@ -1610,6 +1683,7 @@ document.getElementById("btn-save-planning").addEventListener("click", async () 
     await loadRecoveryBalances();
     // Dicembre e gennaio aggiornano lo storico Natale/Capodanno (v25.4).
     await loadHolidayHistory();
+    await loadWeekendBalance();
   } catch (e) {
     if (e.message === "has_variations") {
       saveStatus.textContent = t("err_has_variations");
@@ -1671,6 +1745,7 @@ document.getElementById("btn-delete-saved").addEventListener("click", async () =
     await loadSavedList();
     await loadRecoveryBalances();
     await loadHolidayHistory();
+    await loadWeekendBalance();
     status.textContent = t("saved_deleted").replace("{month}", label);
     status.className = "status-msg";
   } catch (e) {
@@ -1934,6 +2009,14 @@ function resetVariationForm() {
     .map(e => `<option value="${e.id}">${employeeName(e.id)}</option>`).join("");
   const max = LAST_RESULT ? LAST_RESULT.num_days : 31;
   ["v-from", "v-to"].forEach(id => { const el = document.getElementById(id); el.max = max; });
+  const msel = document.getElementById("m-employee");   // v25.33
+  const chosen = msel.value;
+  msel.innerHTML = sel.innerHTML;
+  if (chosen) msel.value = chosen;
+  const mday = document.getElementById("m-day");
+  mday.innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${dayLabel(i + 1)}</option>`).join("");
+  const today = new Date();
+  if (today.getFullYear() === LAST_RESULT.year && today.getMonth() + 1 === LAST_RESULT.month) mday.value = today.getDate();
   document.getElementById("variation-status").textContent = "";
 }
 
@@ -1962,6 +2045,8 @@ async function applyVariationResult(result) {
   renderCounts();
   renderVariations();
   await loadRecoveryBalances();
+  await loadHolidayHistory();
+  await loadWeekendBalance();
 }
 
 // Colleghi che possono coprire `shift` il giorno `day`: chi quel giorno è
@@ -2017,8 +2102,11 @@ function renderVariations() {
   vl.innerHTML = variations.length ? "" : `<div class="status-msg">${t("var_no_variations")}</div>`;
   variations.forEach(v => {
     const row = document.createElement("div");
-    row.className = "constraint-row " + ({ assenza: "var-row-abs", esterno: "var-row-boss" }[v.kind] || "var-row-sub");
-    const label = v.kind === "esterno"
+    row.className = "constraint-row " + ({ assenza: "var-row-abs", esterno: "var-row-boss", spostamento: "var-row-move" }[v.kind] || "var-row-sub");
+    const label = v.kind === "spostamento"
+      ? t("move_row").replace("{day}", dayLabel(v.day)).replace("{name}", employeeName(v.employee_id))
+          .replace("{shift}", shiftLabel(v.shift))
+      : v.kind === "esterno"
       ? t("boss_row").replace("{day}", dayLabel(v.day)).replace("{absent}", employeeName(v.replaces_id))
           .replace("{shift}", shiftLabel(v.shift))
       : v.kind === "assenza"
@@ -2092,6 +2180,44 @@ function renderCandidates(container, u) {
   });
   container.appendChild(row);
 }
+
+// v25.33: sposta un turno su un planning salvato. Stessi avvisi della correzione
+// manuale, più la copertura minima (2 persone, senza contare chi fa il capo).
+function moveWarnings(day, eid, to) {
+  const rd = LAST_RESULT.days[day];
+  const from = getAssignment(day, eid);
+  const warnings = checkRuleViolations(day, eid, to);
+  if (isWorkAssignment(from)
+      && rd[from].filter(id => id !== eid && !(from === "giorno" && id === rd.chef)).length < 2
+      && rd.chef !== eid) warnings.push("warn_low_cover");
+  if (rd.chef === eid && to !== "giorno") warnings.push("warn_chef_left");
+  return warnings;
+}
+
+document.getElementById("move-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (!LAST_RESULT || !VIEWING_SAVED) return;
+  const payload = {
+    year: LAST_RESULT.year, month: LAST_RESULT.month,
+    day: parseInt(document.getElementById("m-day").value),
+    employee_id: document.getElementById("m-employee").value,
+    assignment: document.getElementById("m-dest").value,
+  };
+  const from = getAssignment(payload.day, payload.employee_id);
+  if (from === payload.assignment) { setVariationStatus(t("move_none"), "ok"); return; }
+  const warnings = ["giorno", "notte", "riposo"].includes(from)
+    ? moveWarnings(payload.day, payload.employee_id, payload.assignment) : [];
+  if (warnings.length > 0) {
+    const msg = t("correction_warning_intro") + "\n\n"
+      + warnings.map(w => "• " + formatWarning(w)).join("\n")
+      + "\n\n" + t("correction_warning_confirm");
+    if (!await askConfirm(msg)) return;
+  }
+  try {
+    await applyVariationResult(await api("/planning/variations/move", { method: "POST", body: JSON.stringify(payload) }));
+    setVariationStatus(t("move_done"), "ok");
+  } catch (e) { setVariationStatus(variationErrorText(e), "error"); }
+});
 
 document.getElementById("variation-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -2282,4 +2408,5 @@ document.getElementById("btn-logout").addEventListener("click", async () => {
   // Default: il dicembre dell'anno scorso, il caso più comune da inserire
   document.getElementById("h-year").value = new Date().getFullYear() - 1;
   await loadHolidayHistory();
+  await loadWeekendBalance();
 })();

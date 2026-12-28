@@ -18,12 +18,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from . import auth, models, schemas
 from .database import SessionLocal, init_db
 from . import trainee as trainee_mod
+from . import weekends as weekends_mod
 from .engine import ASSIGNABLE_TYPES, ShiftEngine, holiday_groups_from_december
 from .excel_export import build_excel
 
@@ -111,7 +112,7 @@ def me(request: Request):
 # cambiano preferenze/ruoli dei dipendenti. is_titular resta nei dati in
 # sola lettura: il frontend lo usa per escludere il titolare da alcune liste
 # (sostituti, vincoli), ma per loro non viene mostrato.
-HIDDEN_FOR_LIMITED = ("pref_night", "pref_day", "pref_33", "pref_weekend",
+HIDDEN_FOR_LIMITED = ("pref_night", "pref_day", "pref_33", "pref_weekend", "extra_block3",
                       "is_adjoint", "is_equipe", "is_temp", "custom_weight")
 LOCKED_FOR_LIMITED = HIDDEN_FOR_LIMITED + ("is_titular",)
 
@@ -273,6 +274,20 @@ def list_constraints(year: int, month: int):
         db.close()
 
 
+def _cancelled_overtime(db: Session) -> dict:
+    """v25.33: {employee_id: n} giorni di straordinario del planning salvato poi spostati a
+    riposo a mano: non sono stati lavorati, quindi non maturano recupero."""
+    e, v = models.RecoveryEarned, models.PlanningVariation
+    rows = (
+        db.query(e.employee_id, func.count(e.id))
+        .join(v, and_(v.year == e.year, v.month == e.month, v.day == e.day,
+                      v.employee_id == e.employee_id))
+        .filter(or_(and_(v.kind == "spostamento", v.shift == "riposo"), v.moved_shift == "riposo"))
+        .group_by(e.employee_id).all()
+    )
+    return dict(rows)
+
+
 def _recovery_balance(db: Session, employee_id: str) -> dict:
     """Bilancio cumulativo (su tutti i mesi) dei giorni di recupero per un
     dipendente: earned = giorni di straordinario maturati (RecoveryEarned),
@@ -286,6 +301,7 @@ def _recovery_balance(db: Session, employee_id: str) -> dict:
     # v25.27: saldo iniziale (recuperi già maturati prima di usare il programma)
     opening = db.query(models.RecoveryOpening).get(employee_id)
     earned += opening.days if opening else 0
+    earned -= _cancelled_overtime(db).get(employee_id, 0)
     spent = (
         db.query(models.ManualConstraint)
         .filter_by(employee_id=employee_id, type="recupero")
@@ -324,6 +340,8 @@ def recovery_balances():
             earned_map[eid] = earned_map.get(eid, 0) + n
         for op in db.query(models.RecoveryOpening).all():  # v25.27: saldo iniziale
             earned_map[op.employee_id] = earned_map.get(op.employee_id, 0) + op.days
+        for eid, n in _cancelled_overtime(db).items():
+            earned_map[eid] = earned_map.get(eid, 0) - n
         spent_map = dict(spent_rows)
         return [
             {
@@ -460,6 +478,8 @@ def _load_saved_days(db: Session, year: int, month: int) -> dict | None:
 
 ABSENCE_TYPES = ("malattia", "ferie")
 WORK_SHIFTS = ("giorno", "notte")
+MOVE_SHIFTS = ("giorno", "notte", "riposo")  # v25.33
+_VARIATION_ORDER = {"spostamento": 0, "assenza": 1}
 # v25.9: esterno dell'agenzia Boss. Non è un dipendente: nei giorni del
 # planning compare con l'id speciale "BOSS:<id dell'assente>" (uno per
 # turno coperto), fuori da quote, riepiloghi, recuperi e storico feste.
@@ -509,25 +529,34 @@ def _effective_saved(db: Session, row) -> dict:
             covered.add((v.day, v.replaces_id))
 
     uncovered = []
-    for v in sorted(variations, key=lambda x: 0 if x.kind == "assenza" else 1):
+    for v in sorted(variations, key=lambda x: _VARIATION_ORDER.get(x.kind, 2)):
         rd = days.get(str(v.day))
         if rd is None:
             continue
         eid = v.employee_id
+        snap = data["days"].get(str(v.day)) or data["days"].get(v.day) or {}
         for k in ("giorno", "notte", "riposo"):
             if eid in rd.get(k, []):
                 rd[k].remove(eid)
-        if v.kind == "assenza":
+        if (v.shift if v.kind == "spostamento" else v.moved_shift) == "riposo" \
+                and v.day in overtime.get(eid, []):
+            overtime[eid].remove(v.day)  # v25.33: straordinario non più lavorato
+        if v.kind == "spostamento":  # v25.33
+            if rd.get("chef") == eid and v.shift != "giorno":
+                rd["chef"] = None
+            rd.setdefault(v.shift, []).append(eid)
+        elif v.kind == "assenza":
             if rd.get("chef") == eid:
                 rd["chef"] = None
             rd.setdefault(v.absence_type, []).append(eid)
-            if v.shift in WORK_SHIFTS:
-                if eid in targets:
-                    targets[eid] -= 1
-                if (v.day, eid) not in covered:
-                    uncovered.append({"day": v.day, "shift": v.shift, "employee_id": eid})
-            elif v.shift == "riposo" and eid in rest_due:
+            # Le quote seguono il planning salvato, non lo spostamento (v25.33)
+            quota_slot = _slot_of(snap, eid) if v.moved_shift else v.shift
+            if quota_slot in WORK_SHIFTS and eid in targets:
+                targets[eid] -= 1
+            elif quota_slot == "riposo" and eid in rest_due:
                 rest_due[eid] -= 1
+            if v.shift in WORK_SHIFTS and (v.day, eid) not in covered:
+                uncovered.append({"day": v.day, "shift": v.shift, "employee_id": eid})
         elif v.kind == "esterno":  # v25.9: Boss, nessuno straordinario
             rd.setdefault(v.shift, []).append(eid)
         else:  # sostituzione
@@ -595,6 +624,10 @@ def add_absence_variation(payload: schemas.AbsenceVariationIn):
             if v and v.kind == "sostituzione":
                 # Prima va annullata la sostituzione che fa quel giorno.
                 raise HTTPException(409, {"error": "is_substitute", "day": d})
+            if v and v.kind == "spostamento":  # v25.33: assente nel turno in cui era stato spostato
+                v.kind, v.absence_type, v.moved_shift = "assenza", payload.absence_type, v.shift
+                added += 1
+                continue
             if v:  # già assente quel giorno: aggiorna solo il tipo
                 v.absence_type = payload.absence_type
                 continue
@@ -639,11 +672,17 @@ def add_substitution(payload: schemas.SubstitutionIn):
         if boss:
             db.delete(boss)
             db.flush()
-        db.add(models.PlanningVariation(
-            year=row.year, month=row.month, day=payload.day, kind="sostituzione",
-            employee_id=payload.employee_id, shift=absence.shift,
-            replaces_id=payload.replaces_id,
-        ))
+        moved = next((v for v in variations if v.kind == "spostamento" and v.day == payload.day
+                      and v.employee_id == payload.employee_id), None)
+        if moved:  # v25.33: era stato messo a riposo a mano, ora copre un assente
+            moved.kind, moved.moved_shift = "sostituzione", moved.shift
+            moved.shift, moved.replaces_id = absence.shift, payload.replaces_id
+        else:
+            db.add(models.PlanningVariation(
+                year=row.year, month=row.month, day=payload.day, kind="sostituzione",
+                employee_id=payload.employee_id, shift=absence.shift,
+                replaces_id=payload.replaces_id,
+            ))
         db.flush()
         return _after_variation_change(db, row)
     finally:
@@ -675,6 +714,53 @@ def add_external(payload: schemas.ExternalIn):
         db.close()
 
 
+@app.post("/api/planning/variations/move")
+def move_shift(payload: schemas.MoveIn):
+    """v25.33: sposta un dipendente (Giornata/Notte/Riposo) in un giorno di un planning
+    salvato. Nessun recupero maturato. Rimetterlo dov'era toglie lo spostamento."""
+    if payload.assignment not in MOVE_SHIFTS:
+        raise HTTPException(400, "Turno non valido")
+    db = db_session()
+    try:
+        row = _saved_row_or_404(db, payload.year, payload.month)
+        if payload.day > row.num_days:
+            raise HTTPException(400, "day_out_of_month")
+        emp = db.query(models.Employee).get(payload.employee_id)
+        if not emp or emp.is_titular:
+            raise HTTPException(404, "Dipendente non trovato")
+        existing = next((v for v in _month_variations(db, row.year, row.month)
+                         if v.day == payload.day and v.employee_id == payload.employee_id), None)
+        if existing and existing.kind == "sostituzione":
+            raise HTTPException(409, {"error": "is_substitute", "day": payload.day})
+        days = row.days or {}
+        slot = _slot_of(days.get(str(payload.day)) or {}, payload.employee_id)
+        if slot not in MOVE_SHIFTS or (existing and existing.kind == "assenza"):
+            raise HTTPException(409, "is_absent")
+        if slot == payload.assignment:
+            if existing:
+                db.delete(existing)
+        elif existing:
+            existing.shift = payload.assignment
+        else:
+            db.add(models.PlanningVariation(
+                year=row.year, month=row.month, day=payload.day, kind="spostamento",
+                employee_id=payload.employee_id, shift=payload.assignment,
+            ))
+        db.flush()
+        return _after_variation_change(db, row)
+    finally:
+        db.close()
+
+
+def _remove_variation(db: Session, v):
+    """Toglie una variazione; se sotto c'era uno spostamento (v25.33), torna quello."""
+    if v.moved_shift:
+        v.kind, v.shift, v.moved_shift = "spostamento", v.moved_shift, None
+        v.absence_type = v.replaces_id = None
+    else:
+        db.delete(v)
+
+
 @app.delete("/api/planning/variations/{variation_id}")
 def delete_variation(variation_id: int):
     """Annulla una variazione. Annullare un'assenza annulla anche la
@@ -686,12 +772,13 @@ def delete_variation(variation_id: int):
             raise HTTPException(404, "Variazione non trovata")
         row = _saved_row_or_404(db, v.year, v.month)
         if v.kind == "assenza":
-            db.query(models.PlanningVariation).filter(
+            for cover in db.query(models.PlanningVariation).filter(
                 models.PlanningVariation.year == v.year, models.PlanningVariation.month == v.month,
                 models.PlanningVariation.day == v.day, models.PlanningVariation.replaces_id == v.employee_id,
                 models.PlanningVariation.kind.in_(COVERING_KINDS),
-            ).delete(synchronize_session=False)
-        db.delete(v)
+            ).all():
+                _remove_variation(db, cover)
+        _remove_variation(db, v)
         db.flush()
         return _after_variation_change(db, row)
     finally:
@@ -825,6 +912,30 @@ def _synthesize_prev_december(db: Session, year: int, manual: dict | None) -> di
     return days if 31 in days else None
 
 
+def _weekend_balance(db: Session, year: int, month: int, ids: list[str]) -> tuple[list, dict]:
+    """v25.33: (mesi salvati usati, conto dei weekend) nei 12 mesi prima di year/month."""
+    months = {}
+    for ym in weekends_mod.window(year, month):
+        days = _load_saved_days(db, *ym)
+        if days:
+            months[ym] = days
+    return list(months), weekends_mod.balance(months, ids)
+
+
+@app.get("/api/weekends/balance")
+def weekend_balance(year: int, month: int):
+    if not (1 <= month <= 12 and 2000 <= year <= 2100):
+        raise HTTPException(400, "Mese non valido")
+    db = db_session()
+    try:
+        ids = [e.id for e in _employees_in_order(db) if not e.is_titular]
+        months, rows = _weekend_balance(db, year, month, ids)
+        return {"months": [{"year": y, "month": m} for y, m in months],
+                "rows": [{"employee_id": eid, **rows[eid]} for eid in ids]}
+    finally:
+        db.close()
+
+
 def _generate_full(db: Session, year: int, month: int, chef_present: bool,
                     overtime_employee_ids: list[str] | None = None, overtime_max_extra: int = 0,
                     chef_substitute_ids: list[str] | None = None):
@@ -872,6 +983,8 @@ def _generate_full(db: Session, year: int, month: int, chef_present: bool,
         prev_december=prev_dec,
         prev_tail=tail,
         chef_candidates=chef_cands,
+        weekend_excess={eid: r["excess"] for eid, r in
+                        _weekend_balance(db, year, month, worker_ids)[1].items()},
     )
     result = engine.generate()
     result.tail_source = tail_source if tail else None
